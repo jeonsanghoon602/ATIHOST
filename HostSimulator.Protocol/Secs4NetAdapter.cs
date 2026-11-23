@@ -305,7 +305,9 @@ namespace HostSimulator.Protocol
                 {
                     _logger.Error("Wire System Byte not captured — MessageOut was not called for this message");
                     reply?.Dispose();
-                    secsError?.SecsMessage?.Dispose();
+                    var errorMsg = secsError?.SecsMessage;
+                    if (errorMsg != null && !ReferenceEquals(errorMsg, secsMsg))
+                        errorMsg.Dispose();
                     if (secsError != null)
                         return MessageSendResult.Error("Send failed: " + secsError.Message);
                     return MessageSendResult.Error("Wire System Byte not captured");
