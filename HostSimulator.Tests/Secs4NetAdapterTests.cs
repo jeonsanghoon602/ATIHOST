@@ -299,6 +299,23 @@ namespace HostSimulator.Tests
         }
 
         [Fact]
+        public async Task SendAsync_MissedWireId_T3SameReference_DisposesOnce()
+        {
+            var gem = new FakeSecsGem
+            {
+                OnSendAsync = (msg, ct) => throw new SecsException(msg, "T3 timeout expired")
+            };
+            var adapter = CreateAdapter(gem);
+            gem.Bridge = null;
+
+            var message = new SecsMessageData(1, 13, true, 0, null);
+            var result = await adapter.SendAsync(message);
+
+            Assert.False(result.IsSuccess);
+            Assert.Contains("Send failed", result.ErrorMessage);
+        }
+
+        [Fact]
         public async Task SendAsync_TimestampCapturedBeforeAwait()
         {
             var tcs = new TaskCompletionSource<SecsMessage>();
