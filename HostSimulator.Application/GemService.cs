@@ -7,6 +7,8 @@ namespace HostSimulator.Application
 {
     public sealed class GemService : IGemService
     {
+        private const byte ParseFailure = 0xFF;
+
         private readonly IHsmsConnectionManager _connectionManager;
         private readonly GemStateMachine _stateMachine;
         private readonly ILogger _logger;
@@ -57,14 +59,36 @@ namespace HostSimulator.Application
                 return false;
             }
 
+            if (!ValidateReply(result.Reply, 1, 14))
+            {
+                _logger.Error($"Expected S1F14, received {result.Reply.ToHeaderString()}");
+                return false;
+            }
+
             var commAck = ParseCommAck(result.Reply);
+            if (commAck == ParseFailure)
+            {
+                _logger.Error("S1F14 COMMACK parse failed: malformed or missing data.");
+                return false;
+            }
             if (commAck != 0)
             {
                 _logger.Warn($"S1F14 COMMACK={commAck}: Communication denied.");
                 return false;
             }
 
-            _stateMachine.TryTransition(GemCommunicationState.CommunicationEstablished, "S1F14 COMMACK=0");
+            if (_connectionManager.State != ProtocolConnectionState.Selected)
+            {
+                _logger.Warn("HSMS disconnected during EstablishCommunication.");
+                return false;
+            }
+
+            if (!_stateMachine.TryTransition(GemCommunicationState.CommunicationEstablished, "S1F14 COMMACK=0"))
+            {
+                _logger.Warn("GEM state transition to CommunicationEstablished failed.");
+                return false;
+            }
+
             _logger.Info("Communication established successfully.");
             return true;
         }
@@ -96,14 +120,39 @@ namespace HostSimulator.Application
                 return false;
             }
 
-            var onlAck = ParseOnlAck(result.Reply);
-            if (onlAck != 0)
+            if (!ValidateReply(result.Reply, 1, 18))
+            {
+                _logger.Error($"Expected S1F18, received {result.Reply.ToHeaderString()}");
+                return false;
+            }
+
+            var onlAck = ParseSingleByteAck(result.Reply);
+            if (onlAck == ParseFailure)
+            {
+                _logger.Error("S1F18 ONLACK parse failed: malformed or missing data.");
+                return false;
+            }
+            if (onlAck != 0 && onlAck != 2)
             {
                 _logger.Warn($"S1F18 ONLACK={onlAck}: Online denied.");
                 return false;
             }
 
-            _stateMachine.TryTransition(GemCommunicationState.Online, "S1F18 ONLACK=0");
+            if (_connectionManager.State != ProtocolConnectionState.Selected)
+            {
+                _logger.Warn("HSMS disconnected during RequestOnline.");
+                return false;
+            }
+
+            if (onlAck == 2)
+                _logger.Info("S1F18 ONLACK=2: Equipment already online.");
+
+            if (!_stateMachine.TryTransition(GemCommunicationState.Online, $"S1F18 ONLACK={onlAck}"))
+            {
+                _logger.Warn("GEM state transition to Online failed.");
+                return false;
+            }
+
             _logger.Info("Equipment is now Online.");
             return true;
         }
@@ -134,16 +183,55 @@ namespace HostSimulator.Application
                 return false;
             }
 
-            var oflAck = ParseOflAck(result.Reply);
+            if (!ValidateReply(result.Reply, 1, 16))
+            {
+                _logger.Error($"Expected S1F16, received {result.Reply.ToHeaderString()}");
+                return false;
+            }
+
+            var oflAck = ParseSingleByteAck(result.Reply);
+            if (oflAck == ParseFailure)
+            {
+                _logger.Error("S1F16 OFLACK parse failed: malformed or missing data.");
+                return false;
+            }
             if (oflAck != 0)
             {
                 _logger.Warn($"S1F16 OFLACK={oflAck}: Offline denied.");
                 return false;
             }
 
-            _stateMachine.TryTransition(GemCommunicationState.Offline, "S1F16 OFLACK=0");
+            if (_connectionManager.State != ProtocolConnectionState.Selected)
+            {
+                _logger.Warn("HSMS disconnected during RequestOffline.");
+                return false;
+            }
+
+            if (!_stateMachine.TryTransition(GemCommunicationState.Offline, "S1F16 OFLACK=0"))
+            {
+                _logger.Warn("GEM state transition to Offline failed.");
+                return false;
+            }
+
             _logger.Info("Equipment is now Offline.");
             return true;
+        }
+
+        public Task<MessageSendResult> SendAsync(SecsMessageData message, CancellationToken cancellationToken = default)
+        {
+            ThrowIfDisposed();
+
+            if (message == null)
+                throw new ArgumentNullException(nameof(message));
+
+            if (!_stateMachine.IsCommandAllowed(message.Stream, message.Function))
+            {
+                _logger.Warn($"Command S{message.Stream}F{message.Function} blocked: GEM state is {_stateMachine.CurrentState}");
+                return Task.FromResult(MessageSendResult.Error(
+                    $"Command S{message.Stream}F{message.Function} not allowed in GEM state {_stateMachine.CurrentState}"));
+            }
+
+            return _connectionManager.SendAsync(message, cancellationToken);
         }
 
         public bool IsCommandAllowed(byte stream, byte function)
@@ -179,48 +267,44 @@ namespace HostSimulator.Application
             GemStateChanged?.Invoke(this, e);
         }
 
+        private static bool ValidateReply(SecsMessageData reply, byte expectedStream, byte expectedFunction)
+        {
+            if (reply == null)
+                return false;
+            return reply.Stream == expectedStream && reply.Function == expectedFunction;
+        }
+
         private static byte ParseCommAck(SecsMessageData reply)
         {
-            if (reply?.Item == null)
-                return 0;
+            if (reply?.Item == null || reply.Item.Format != SecsDataFormat.List)
+                return ParseFailure;
 
-            if (reply.Item.Format == SecsDataFormat.List && reply.Item.Children != null && reply.Item.Children.Count > 0)
-            {
-                var first = reply.Item.Children[0];
-                return ExtractByte(first);
-            }
+            if (reply.Item.Children == null || reply.Item.Children.Count < 1)
+                return ParseFailure;
 
-            return ExtractByte(reply.Item);
+            return ExtractBinaryByte(reply.Item.Children[0]);
         }
 
-        private static byte ParseOnlAck(SecsMessageData reply)
+        private static byte ParseSingleByteAck(SecsMessageData reply)
         {
             if (reply?.Item == null)
-                return 0;
+                return ParseFailure;
 
-            return ExtractByte(reply.Item);
+            return ExtractBinaryByte(reply.Item);
         }
 
-        private static byte ParseOflAck(SecsMessageData reply)
-        {
-            if (reply?.Item == null)
-                return 0;
-
-            return ExtractByte(reply.Item);
-        }
-
-        private static byte ExtractByte(SecsItemData item)
+        private static byte ExtractBinaryByte(SecsItemData item)
         {
             if (item == null)
-                return 0;
+                return ParseFailure;
 
-            if (item.Format == SecsDataFormat.Binary && item.Value is byte[] bytes && bytes.Length > 0)
-                return bytes[0];
+            if (item.Format != SecsDataFormat.Binary)
+                return ParseFailure;
 
-            if (item.Format == SecsDataFormat.U1 && item.Value is byte[] u1Bytes && u1Bytes.Length > 0)
-                return u1Bytes[0];
+            if (!(item.Value is byte[] bytes) || bytes.Length < 1)
+                return ParseFailure;
 
-            return 0;
+            return bytes[0];
         }
 
         private void ThrowIfDisposed()

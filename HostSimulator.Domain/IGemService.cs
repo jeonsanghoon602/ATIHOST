@@ -12,6 +12,7 @@ namespace HostSimulator.Domain
         Task<bool> EstablishCommunicationAsync(CancellationToken cancellationToken = default);
         Task<bool> RequestOnlineAsync(CancellationToken cancellationToken = default);
         Task<bool> RequestOfflineAsync(CancellationToken cancellationToken = default);
+        Task<MessageSendResult> SendAsync(SecsMessageData message, CancellationToken cancellationToken = default);
         bool IsCommandAllowed(byte stream, byte function);
     }
 }
