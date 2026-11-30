@@ -1,0 +1,17 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace HostSimulator.Domain
+{
+    public interface IGemService : IDisposable
+    {
+        GemCommunicationState GemState { get; }
+        event EventHandler<GemStateChangedEventArgs> GemStateChanged;
+
+        Task<bool> EstablishCommunicationAsync(CancellationToken cancellationToken = default);
+        Task<bool> RequestOnlineAsync(CancellationToken cancellationToken = default);
+        Task<bool> RequestOfflineAsync(CancellationToken cancellationToken = default);
+        bool IsCommandAllowed(byte stream, byte function);
+    }
+}
