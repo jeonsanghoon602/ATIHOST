@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,6 +24,23 @@ namespace HostSimulator.Tests
         {
             public List<MessageLogEntry> Entries { get; } = new List<MessageLogEntry>();
             public void Log(MessageLogEntry entry) => Entries.Add(entry);
+        }
+
+        private class DisposeTrackingMemoryOwner : IMemoryOwner<byte>
+        {
+            private readonly byte[] _data;
+            public int DisposeCount { get; private set; }
+            public Memory<byte> Memory => _data;
+
+            public DisposeTrackingMemoryOwner(int size)
+            {
+                _data = new byte[size];
+            }
+
+            public void Dispose()
+            {
+                DisposeCount++;
+            }
         }
 
         private class FakeSecsGem : ISecsGem
@@ -301,18 +319,24 @@ namespace HostSimulator.Tests
         [Fact]
         public async Task SendAsync_MissedWireId_T3SameReference_DisposesOnce()
         {
+            var tracker = new DisposeTrackingMemoryOwner(4);
             var gem = new FakeSecsGem
             {
-                OnSendAsync = (msg, ct) => throw new SecsException(msg, "T3 timeout expired")
+                OnSendAsync = (msg, ct) =>
+                {
+                    msg.SecsItem = Item.B(tracker);
+                    throw new SecsException(msg, "T3 timeout expired");
+                }
             };
             var adapter = CreateAdapter(gem);
             gem.Bridge = null;
 
-            var message = new SecsMessageData(1, 13, true, 0, null);
+            var message = new SecsMessageData(1, 13, true, 0, SecsItemData.U1(0));
             var result = await adapter.SendAsync(message);
 
             Assert.False(result.IsSuccess);
             Assert.Contains("Send failed", result.ErrorMessage);
+            Assert.Equal(1, tracker.DisposeCount);
         }
 
         [Fact]
