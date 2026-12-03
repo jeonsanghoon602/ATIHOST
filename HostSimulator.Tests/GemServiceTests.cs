@@ -1213,12 +1213,12 @@ namespace HostSimulator.Tests
 
         #region Test infrastructure
 
-        private class MockConnectionManager : IHsmsConnectionManager
+        private class MockConnectionManager : IHsmsConnectionManager, ICommandGateRegistration
         {
             public ProtocolConnectionState State { get; set; } = ProtocolConnectionState.Disconnected;
             public Func<byte, byte, bool> CommandGate { get; private set; }
 
-            public void RegisterCommandGate(Func<byte, byte, bool> gate)
+            void ICommandGateRegistration.RegisterCommandGate(Func<byte, byte, bool> gate)
             {
                 CommandGate = gate;
             }

@@ -5,7 +5,7 @@ using HostSimulator.Domain;
 
 namespace HostSimulator.Application
 {
-    public sealed class HsmsConnectionManager : IHsmsConnectionManager
+    public sealed class HsmsConnectionManager : IHsmsConnectionManager, ICommandGateRegistration
     {
         private readonly Func<IProtocolAdapter> _adapterFactory;
         private readonly ILogger _logger;
@@ -22,7 +22,9 @@ namespace HostSimulator.Application
         public ProtocolConnectionState State { get; private set; } = ProtocolConnectionState.Disconnected;
         private Func<byte, byte, bool> _commandGate;
 
-        public void RegisterCommandGate(Func<byte, byte, bool> gate)
+        public Func<byte, byte, bool> CommandGate => _commandGate;
+
+        void ICommandGateRegistration.RegisterCommandGate(Func<byte, byte, bool> gate)
         {
             _commandGate = gate;
         }

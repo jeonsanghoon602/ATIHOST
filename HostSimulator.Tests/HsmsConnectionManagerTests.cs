@@ -492,7 +492,7 @@ namespace HostSimulator.Tests
                 () => { adapter = new StubAdapter(); return adapter; },
                 new StubLogger());
 
-            manager.RegisterCommandGate((s, f) => true);
+            ((ICommandGateRegistration)manager).RegisterCommandGate((s, f) => true);
             await manager.StartAsync(DefaultProfile());
 
             var s2f41 = new SecsMessageData(2, 41, true, 100, null);
@@ -512,7 +512,7 @@ namespace HostSimulator.Tests
                 () => { adapter = new StubAdapter(); return adapter; },
                 new StubLogger());
 
-            manager.RegisterCommandGate((s, f) => s == 1 || s == 9);
+            ((ICommandGateRegistration)manager).RegisterCommandGate((s, f) => s == 1 || s == 9);
             await manager.StartAsync(DefaultProfile());
 
             var s2f41 = new SecsMessageData(2, 41, true, 100, null);
@@ -571,20 +571,162 @@ namespace HostSimulator.Tests
                 () => { adapter = new StubAdapter(); return adapter; },
                 new StubLogger());
 
-            manager.RegisterCommandGate((s, f) => true);
+            ((ICommandGateRegistration)manager).RegisterCommandGate((s, f) => true);
             await manager.StartAsync(DefaultProfile());
 
             var s2f41 = new SecsMessageData(2, 41, true, 100, null);
             var result = await manager.SendAsync(s2f41);
             Assert.True(result.IsSuccess);
 
-            manager.RegisterCommandGate(null);
+            ((ICommandGateRegistration)manager).RegisterCommandGate(null);
 
             var result2 = await manager.SendAsync(s2f41);
             Assert.False(result2.IsSuccess);
             Assert.Contains("blocked", result2.ErrorMessage);
 
             manager.Dispose();
+        }
+
+        [Fact]
+        public async Task GemService_offline_blocks_data_via_real_manager()
+        {
+            StubAdapter adapter = null;
+            var manager = new HsmsConnectionManager(
+                () => { adapter = new StubAdapter(); return adapter; },
+                new StubLogger());
+
+            using (var gem = new GemService(manager, new StubLogger()))
+            {
+                await manager.StartAsync(DefaultProfile());
+
+                var s2f41 = new SecsMessageData(2, 41, true, 100, null);
+                var result = await manager.SendAsync(s2f41);
+
+                Assert.False(result.IsSuccess);
+                Assert.Contains("blocked", result.ErrorMessage);
+                Assert.Equal(0, adapter.SendCount);
+            }
+
+            manager.Dispose();
+        }
+
+        [Fact]
+        public async Task GemService_online_allows_data_via_real_manager()
+        {
+            GemStubAdapter adapter = null;
+            var manager = new HsmsConnectionManager(
+                () => { adapter = new GemStubAdapter(); return adapter; },
+                new StubLogger());
+
+            using (var gem = new GemService(manager, new StubLogger()))
+            {
+                await manager.StartAsync(DefaultProfile());
+                await gem.EstablishCommunicationAsync();
+                await gem.RequestOnlineAsync();
+
+                var s2f41 = new SecsMessageData(2, 41, true, 100, null);
+                var result = await manager.SendAsync(s2f41);
+
+                Assert.True(result.IsSuccess);
+                Assert.True(adapter.SendCount > 0);
+            }
+
+            manager.Dispose();
+        }
+
+        [Fact]
+        public async Task GemService_dispose_then_reconnect_blocks_data()
+        {
+            GemStubAdapter adapter = null;
+            var manager = new HsmsConnectionManager(
+                () => { adapter = new GemStubAdapter(); return adapter; },
+                new StubLogger());
+
+            using (var gem = new GemService(manager, new StubLogger()))
+            {
+                await manager.StartAsync(DefaultProfile());
+                await gem.EstablishCommunicationAsync();
+                await gem.RequestOnlineAsync();
+            }
+
+            await manager.StopAsync();
+            adapter = null;
+            await manager.StartAsync(DefaultProfile());
+
+            var s2f41 = new SecsMessageData(2, 41, true, 100, null);
+            var result = await manager.SendAsync(s2f41);
+
+            Assert.False(result.IsSuccess);
+            Assert.Contains("blocked", result.ErrorMessage);
+
+            manager.Dispose();
+        }
+
+        private class GemStubAdapter : IProtocolAdapter
+        {
+            public ProtocolConnectionState State { get; private set; } = ProtocolConnectionState.Disconnected;
+            public event EventHandler<StateChangedEventArgs> StateChanged;
+            public event EventHandler<PrimaryMessageReceivedEventArgs> PrimaryMessageReceived;
+            public event EventHandler<SecsMessageData> UnexpectedMessageReceived;
+            public int SendCount { get; private set; }
+
+            public Task ConnectAsync(ConnectionParameters parameters, TimeSpan timeout, CancellationToken cancellationToken = default)
+            {
+                var prev = State;
+                State = ProtocolConnectionState.Selected;
+                StateChanged?.Invoke(this, new StateChangedEventArgs(prev, ProtocolConnectionState.Connecting, StateChangeReason.UserRequest));
+                StateChanged?.Invoke(this, new StateChangedEventArgs(ProtocolConnectionState.Connecting, ProtocolConnectionState.Connected, StateChangeReason.ConnectionEstablished));
+                StateChanged?.Invoke(this, new StateChangedEventArgs(ProtocolConnectionState.Connected, ProtocolConnectionState.Selected, StateChangeReason.SelectCompleted));
+                return Task.CompletedTask;
+            }
+
+            public Task DisconnectAsync()
+            {
+                var prev = State;
+                State = ProtocolConnectionState.Disconnected;
+                StateChanged?.Invoke(this, new StateChangedEventArgs(prev, ProtocolConnectionState.Disconnecting, StateChangeReason.UserRequest));
+                StateChanged?.Invoke(this, new StateChangedEventArgs(ProtocolConnectionState.Disconnecting, ProtocolConnectionState.Disconnected, StateChangeReason.UserRequest));
+                return Task.CompletedTask;
+            }
+
+            public Task<bool> LinktestAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+                => Task.FromResult(true);
+
+            public Task<MessageSendResult> SendAsync(SecsMessageData message, CancellationToken cancellationToken = default)
+            {
+                SendCount++;
+
+                if (message.Stream == 1 && message.Function == 13)
+                {
+                    var commAck = SecsItemData.CreateList(
+                        SecsItemData.Binary(new byte[] { 0 }),
+                        SecsItemData.CreateList(
+                            SecsItemData.Ascii("MODEL"),
+                            SecsItemData.Ascii("1.0")));
+                    return Task.FromResult(MessageSendResult.Success(
+                        new SecsMessageData(1, 14, false, message.SystemByte, commAck)));
+                }
+
+                if (message.Stream == 1 && message.Function == 17)
+                {
+                    return Task.FromResult(MessageSendResult.Success(
+                        new SecsMessageData(1, 18, false, message.SystemByte, SecsItemData.Binary(new byte[] { 0 }))));
+                }
+
+                if (message.Stream == 1 && message.Function == 15)
+                {
+                    return Task.FromResult(MessageSendResult.Success(
+                        new SecsMessageData(1, 16, false, message.SystemByte, SecsItemData.Binary(new byte[] { 0 }))));
+                }
+
+                var reply = new SecsMessageData(message.Stream, (byte)(message.Function + 1), false, message.SystemByte, null);
+                return Task.FromResult(MessageSendResult.Success(reply));
+            }
+
+            public Task ReplyAsync(SecsMessageData primaryMessage, SecsMessageData replyMessage)
+                => Task.CompletedTask;
+
+            public void Dispose() { }
         }
     }
 }

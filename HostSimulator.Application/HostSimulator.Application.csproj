@@ -7,6 +7,11 @@
     <AssemblyName>HostSimulator.Application</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>HostSimulator.Tests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup>
     <Compile Remove="IHostService.cs" />
   </ItemGroup>
   <ItemGroup>
