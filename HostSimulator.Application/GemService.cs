@@ -247,7 +247,6 @@ namespace HostSimulator.Application
             if (_disposed) return;
             _disposed = true;
 
-            _connectionManager.CommandGate = null;
             _connectionManager.StateChanged -= OnConnectionStateChanged;
             _stateMachine.StateChanged -= OnGemStateMachineChanged;
         }

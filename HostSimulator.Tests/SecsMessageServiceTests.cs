@@ -143,6 +143,7 @@ namespace HostSimulator.Tests
                 () => { adapter = new MessageStubAdapter { SimulateT3Timeout = true }; return adapter; },
                 new StubLogger());
 
+            manager.CommandGate = (s, f) => true;
             await manager.StartAsync(DefaultProfile());
             var msg = new SecsMessageData(2, 41, true, 0, null);
             var result = await manager.SendAsync(msg);

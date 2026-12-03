@@ -131,7 +131,10 @@ namespace HostSimulator.Application
                 throw new ArgumentNullException(nameof(message));
 
             var gate = CommandGate;
-            if (gate != null && !gate(message.Stream, message.Function))
+            bool allowed = gate != null
+                ? gate(message.Stream, message.Function)
+                : IsAlwaysAllowed(message.Stream, message.Function);
+            if (!allowed)
             {
                 return Task.FromResult(MessageSendResult.Error(
                     $"Command S{message.Stream}F{message.Function} blocked by command gate"));
@@ -338,6 +341,11 @@ namespace HostSimulator.Application
         private void OnAdapterUnexpectedMessageReceived(object sender, SecsMessageData e)
         {
             UnexpectedMessageReceived?.Invoke(this, e);
+        }
+
+        private static bool IsAlwaysAllowed(byte stream, byte function)
+        {
+            return stream == 1 || stream == 9;
         }
 
         private void SetState(ProtocolConnectionState newState, StateChangeReason reason)

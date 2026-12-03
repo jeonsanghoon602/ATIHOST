@@ -1097,10 +1097,10 @@ namespace HostSimulator.Tests
 
         #endregion
 
-        #region Fix 10 — TOCTOU: atomic verify + transition
+        #region Fix 10 — Atomic verify + transition rejects stale generation
 
         [Fact]
-        public async Task EstablishCommunication_fails_when_reconnect_between_verify_and_transition()
+        public async Task EstablishCommunication_fails_when_generation_changes_during_send()
         {
             var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
             var firstCall = true;
@@ -1145,7 +1145,7 @@ namespace HostSimulator.Tests
                 Assert.False(cm.CommandGate(2, 41));
             }
 
-            Assert.Null(cm.CommandGate);
+            Assert.NotNull(cm.CommandGate);
         }
 
         [Fact]

@@ -74,9 +74,13 @@ namespace HostSimulator.Tests
                 return Task.FromResult(LinktestResult);
             }
 
+            public int SendCount { get; private set; }
+
             public Task<MessageSendResult> SendAsync(SecsMessageData message, CancellationToken cancellationToken = default)
             {
-                return Task.FromResult(MessageSendResult.NotConnected());
+                SendCount++;
+                return Task.FromResult(MessageSendResult.Success(
+                    new SecsMessageData(message.Stream, (byte)(message.Function + 1), false, message.SystemByte, null)));
             }
 
             public Task ReplyAsync(SecsMessageData primaryMessage, SecsMessageData replyMessage)
@@ -439,6 +443,85 @@ namespace HostSimulator.Tests
 
                 Assert.Equal(ProtocolConnectionState.Disconnected, manager.State);
             }
+        }
+        [Fact]
+        public async Task SendAsync_blocks_data_command_without_gate()
+        {
+            StubAdapter adapter = null;
+            var manager = new HsmsConnectionManager(
+                () => { adapter = new StubAdapter(); return adapter; },
+                new StubLogger());
+
+            await manager.StartAsync(DefaultProfile());
+            Assert.Equal(ProtocolConnectionState.Selected, manager.State);
+
+            var s2f41 = new SecsMessageData(2, 41, true, 100, null);
+            var result = await manager.SendAsync(s2f41);
+
+            Assert.False(result.IsSuccess);
+            Assert.Contains("blocked", result.ErrorMessage);
+            Assert.Equal(0, adapter.SendCount);
+
+            manager.Dispose();
+        }
+
+        [Fact]
+        public async Task SendAsync_allows_S1_command_without_gate()
+        {
+            StubAdapter adapter = null;
+            var manager = new HsmsConnectionManager(
+                () => { adapter = new StubAdapter(); return adapter; },
+                new StubLogger());
+
+            await manager.StartAsync(DefaultProfile());
+
+            var s1f13 = new SecsMessageData(1, 13, true, 100, SecsItemData.CreateList());
+            var result = await manager.SendAsync(s1f13);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal(1, adapter.SendCount);
+
+            manager.Dispose();
+        }
+
+        [Fact]
+        public async Task SendAsync_allows_data_command_when_gate_permits()
+        {
+            StubAdapter adapter = null;
+            var manager = new HsmsConnectionManager(
+                () => { adapter = new StubAdapter(); return adapter; },
+                new StubLogger());
+
+            manager.CommandGate = (s, f) => true;
+            await manager.StartAsync(DefaultProfile());
+
+            var s2f41 = new SecsMessageData(2, 41, true, 100, null);
+            var result = await manager.SendAsync(s2f41);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal(1, adapter.SendCount);
+
+            manager.Dispose();
+        }
+
+        [Fact]
+        public async Task SendAsync_blocks_data_command_when_gate_denies()
+        {
+            StubAdapter adapter = null;
+            var manager = new HsmsConnectionManager(
+                () => { adapter = new StubAdapter(); return adapter; },
+                new StubLogger());
+
+            manager.CommandGate = (s, f) => s == 1 || s == 9;
+            await manager.StartAsync(DefaultProfile());
+
+            var s2f41 = new SecsMessageData(2, 41, true, 100, null);
+            var result = await manager.SendAsync(s2f41);
+
+            Assert.False(result.IsSuccess);
+            Assert.Equal(0, adapter.SendCount);
+
+            manager.Dispose();
         }
     }
 }
