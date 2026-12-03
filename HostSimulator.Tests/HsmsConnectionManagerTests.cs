@@ -706,6 +706,129 @@ namespace HostSimulator.Tests
             manager.Dispose();
         }
 
+        [Fact]
+        public async Task SendAsync_and_state_change_callback_do_not_deadlock()
+        {
+            GemStubAdapter adapter = null;
+            var manager = new HsmsConnectionManager(
+                () => { adapter = new GemStubAdapter(); return adapter; },
+                new StubLogger());
+
+            using (var gem = new GemService(manager, new StubLogger()))
+            {
+                await manager.StartAsync(DefaultProfile());
+                await gem.EstablishCommunicationAsync();
+                await gem.RequestOnlineAsync();
+
+                var sendTask = Task.Run(async () =>
+                {
+                    for (int i = 0; i < 50; i++)
+                    {
+                        var msg = new SecsMessageData(2, 41, true, 0, null);
+                        await manager.SendAsync(msg);
+                    }
+                });
+
+                var stateTask = Task.Run(async () =>
+                {
+                    for (int i = 0; i < 50; i++)
+                    {
+                        await gem.RequestOfflineAsync();
+                        await gem.RequestOnlineAsync();
+                    }
+                });
+
+                var completed = Task.WhenAll(sendTask, stateTask)
+                    .Wait(TimeSpan.FromSeconds(10));
+
+                Assert.True(completed, "Deadlock detected: send and state change did not complete within 10 seconds");
+            }
+
+            manager.Dispose();
+        }
+
+        [Fact]
+        public async Task SendAsync_fails_when_connection_changes_during_evaluation()
+        {
+            var gateEvalBarrier = new ManualResetEvent(false);
+            var gateResumeBarrier = new ManualResetEvent(false);
+            var manager = new HsmsConnectionManager(
+                () => new DelayGateAdapter(),
+                new StubLogger());
+
+            await manager.StartAsync(DefaultProfile());
+
+            ((ICommandGateRegistration)manager).RegisterCommandGate((s, f) =>
+            {
+                gateEvalBarrier.Set();
+                gateResumeBarrier.WaitOne(TimeSpan.FromSeconds(5));
+                return true;
+            });
+
+            var sendTask = Task.Run(() =>
+                manager.SendAsync(new SecsMessageData(2, 41, true, 0, null)));
+
+            gateEvalBarrier.WaitOne(TimeSpan.FromSeconds(5));
+
+            await manager.StopAsync();
+            await manager.StartAsync(DefaultProfile());
+
+            gateResumeBarrier.Set();
+
+            var result = await sendTask;
+
+            Assert.False(result.IsSuccess);
+
+            gateEvalBarrier.Dispose();
+            gateResumeBarrier.Dispose();
+            manager.Dispose();
+        }
+
+        private class DelayGateAdapter : IProtocolAdapter
+        {
+            public ProtocolConnectionState State { get; private set; } = ProtocolConnectionState.Disconnected;
+            public event EventHandler<StateChangedEventArgs> StateChanged;
+            public event EventHandler<PrimaryMessageReceivedEventArgs> PrimaryMessageReceived;
+            public event EventHandler<SecsMessageData> UnexpectedMessageReceived;
+            public ManualResetEvent GateEvaluationBarrier { get; } = new ManualResetEvent(false);
+            public ManualResetEvent GateResumeBarrier { get; } = new ManualResetEvent(false);
+            public int SendCount { get; private set; }
+
+            public Task ConnectAsync(ConnectionParameters parameters, TimeSpan timeout, CancellationToken cancellationToken = default)
+            {
+                var prev = State;
+                State = ProtocolConnectionState.Selected;
+                StateChanged?.Invoke(this, new StateChangedEventArgs(prev, ProtocolConnectionState.Connecting, StateChangeReason.UserRequest));
+                StateChanged?.Invoke(this, new StateChangedEventArgs(ProtocolConnectionState.Connecting, ProtocolConnectionState.Connected, StateChangeReason.ConnectionEstablished));
+                StateChanged?.Invoke(this, new StateChangedEventArgs(ProtocolConnectionState.Connected, ProtocolConnectionState.Selected, StateChangeReason.SelectCompleted));
+                return Task.CompletedTask;
+            }
+
+            public Task DisconnectAsync()
+            {
+                var prev = State;
+                State = ProtocolConnectionState.Disconnected;
+                StateChanged?.Invoke(this, new StateChangedEventArgs(prev, ProtocolConnectionState.Disconnecting, StateChangeReason.UserRequest));
+                StateChanged?.Invoke(this, new StateChangedEventArgs(ProtocolConnectionState.Disconnecting, ProtocolConnectionState.Disconnected, StateChangeReason.UserRequest));
+                return Task.CompletedTask;
+            }
+
+            public Task<bool> LinktestAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+                => Task.FromResult(true);
+
+            public Task<MessageSendResult> SendAsync(SecsMessageData message, CancellationToken cancellationToken = default)
+            {
+                SendCount++;
+                var reply = new SecsMessageData(message.Stream, (byte)(message.Function + 1), false, message.SystemByte, null);
+                return Task.FromResult(MessageSendResult.Success(reply));
+            }
+
+            public Task ReplyAsync(SecsMessageData primaryMessage, SecsMessageData replyMessage)
+                => Task.CompletedTask;
+
+            public void Dispose() { }
+        }
+
         private class GemStubAdapter : IProtocolAdapter
         {
             public ProtocolConnectionState State { get; private set; } = ProtocolConnectionState.Disconnected;

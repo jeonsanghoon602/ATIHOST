@@ -138,26 +138,36 @@ namespace HostSimulator.Application
                 throw new ArgumentNullException(nameof(message));
 
             IProtocolAdapter adapter;
+            Func<byte, byte, bool> gate;
+
             lock (_lock)
             {
                 if (_disposed)
                     throw new ObjectDisposedException(nameof(HsmsConnectionManager));
-
-                var gate = _commandGate;
-                bool allowed = gate != null
-                    ? gate(message.Stream, message.Function)
-                    : IsAlwaysAllowed(message.Stream, message.Function);
-                if (!allowed)
-                {
-                    return Task.FromResult(MessageSendResult.Error(
-                        $"Command S{message.Stream}F{message.Function} blocked by command gate"));
-                }
-
                 adapter = _adapter;
+                gate = _commandGate;
             }
 
             if (adapter == null)
                 return Task.FromResult(MessageSendResult.NotConnected());
+
+            bool allowed = gate != null
+                ? gate(message.Stream, message.Function)
+                : IsAlwaysAllowed(message.Stream, message.Function);
+            if (!allowed)
+            {
+                return Task.FromResult(MessageSendResult.Error(
+                    $"Command S{message.Stream}F{message.Function} blocked by command gate"));
+            }
+
+            lock (_lock)
+            {
+                if (_adapter != adapter)
+                {
+                    return Task.FromResult(MessageSendResult.Error(
+                        $"Connection changed during send of S{message.Stream}F{message.Function}"));
+                }
+            }
 
             return adapter.SendAsync(message, cancellationToken);
         }
