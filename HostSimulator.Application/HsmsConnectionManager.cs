@@ -20,6 +20,7 @@ namespace HostSimulator.Application
         private bool _initialConnecting;
 
         public ProtocolConnectionState State { get; private set; } = ProtocolConnectionState.Disconnected;
+        public Func<byte, byte, bool> CommandGate { get; set; }
 
         public event EventHandler<StateChangedEventArgs> StateChanged;
         public event EventHandler<PrimaryMessageReceivedEventArgs> PrimaryMessageReceived;
@@ -128,6 +129,13 @@ namespace HostSimulator.Application
         {
             if (message == null)
                 throw new ArgumentNullException(nameof(message));
+
+            var gate = CommandGate;
+            if (gate != null && !gate(message.Stream, message.Function))
+            {
+                return Task.FromResult(MessageSendResult.Error(
+                    $"Command S{message.Stream}F{message.Function} blocked by command gate"));
+            }
 
             IProtocolAdapter adapter;
             lock (_lock)

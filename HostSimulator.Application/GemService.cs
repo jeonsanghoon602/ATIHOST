@@ -28,6 +28,7 @@ namespace HostSimulator.Application
 
             _stateMachine.StateChanged += OnGemStateMachineChanged;
             _connectionManager.StateChanged += OnConnectionStateChanged;
+            _connectionManager.CommandGate = _stateMachine.IsCommandAllowed;
         }
 
         public async Task<bool> EstablishCommunicationAsync(CancellationToken cancellationToken = default)
@@ -81,15 +82,9 @@ namespace HostSimulator.Application
                 return false;
             }
 
-            if (!VerifyConnection(generation))
+            if (!VerifyConnectionAndTransition(generation, GemCommunicationState.CommunicationEstablished, "S1F14 COMMACK=0"))
             {
-                _logger.Warn("HSMS connection changed during EstablishCommunication.");
-                return false;
-            }
-
-            if (!_stateMachine.TryTransition(GemCommunicationState.CommunicationEstablished, "S1F14 COMMACK=0"))
-            {
-                _logger.Warn("GEM state transition to CommunicationEstablished failed.");
+                _logger.Warn("Connection changed or GEM state transition to CommunicationEstablished failed.");
                 return false;
             }
 
@@ -144,18 +139,12 @@ namespace HostSimulator.Application
                 return false;
             }
 
-            if (!VerifyConnection(generation))
-            {
-                _logger.Warn("HSMS connection changed during RequestOnline.");
-                return false;
-            }
-
             if (onlAck == 2)
                 _logger.Info("S1F18 ONLACK=2: Equipment already online.");
 
-            if (!_stateMachine.TryTransition(GemCommunicationState.Online, $"S1F18 ONLACK={onlAck}"))
+            if (!VerifyConnectionAndTransition(generation, GemCommunicationState.Online, $"S1F18 ONLACK={onlAck}"))
             {
-                _logger.Warn("GEM state transition to Online failed.");
+                _logger.Warn("Connection changed or GEM state transition to Online failed.");
                 return false;
             }
 
@@ -209,15 +198,9 @@ namespace HostSimulator.Application
                 return false;
             }
 
-            if (!VerifyConnection(generation))
+            if (!VerifyConnectionAndTransition(generation, GemCommunicationState.Offline, "S1F16 OFLACK=0"))
             {
-                _logger.Warn("HSMS connection changed during RequestOffline.");
-                return false;
-            }
-
-            if (!_stateMachine.TryTransition(GemCommunicationState.Offline, "S1F16 OFLACK=0"))
-            {
-                _logger.Warn("GEM state transition to Offline failed.");
+                _logger.Warn("Connection changed or GEM state transition to Offline failed.");
                 return false;
             }
 
@@ -264,6 +247,7 @@ namespace HostSimulator.Application
             if (_disposed) return;
             _disposed = true;
 
+            _connectionManager.CommandGate = null;
             _connectionManager.StateChanged -= OnConnectionStateChanged;
             _stateMachine.StateChanged -= OnGemStateMachineChanged;
         }
@@ -304,14 +288,17 @@ namespace HostSimulator.Application
             }
         }
 
-        private bool VerifyConnection(long expectedGeneration)
+        private bool VerifyConnectionAndTransition(long expectedGeneration, GemCommunicationState target, string reason)
         {
-            if (_connectionManager.State != ProtocolConnectionState.Selected)
-                return false;
-
             lock (_generationLock)
             {
-                return _connectionGeneration == expectedGeneration;
+                if (_connectionManager.State != ProtocolConnectionState.Selected)
+                    return false;
+
+                if (_connectionGeneration != expectedGeneration)
+                    return false;
+
+                return _stateMachine.TryTransition(target, reason);
             }
         }
 
@@ -332,6 +319,15 @@ namespace HostSimulator.Application
 
             var secondChild = reply.Item.Children[1];
             if (secondChild == null || secondChild.Format != SecsDataFormat.List)
+                return ParseFailure;
+
+            if (secondChild.Children == null || secondChild.Children.Count != 2)
+                return ParseFailure;
+
+            var mdln = secondChild.Children[0];
+            var softrev = secondChild.Children[1];
+            if (mdln == null || mdln.Format != SecsDataFormat.Ascii
+                || softrev == null || softrev.Format != SecsDataFormat.Ascii)
                 return ParseFailure;
 
             return ExtractBinaryByte(reply.Item.Children[0]);

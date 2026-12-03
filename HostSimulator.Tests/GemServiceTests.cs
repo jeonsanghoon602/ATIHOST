@@ -1017,13 +1017,187 @@ namespace HostSimulator.Tests
 
         #endregion
 
+        #region Fix 9 — S1F14 inner list MDLN/SOFTREV validation
+
+        [Fact]
+        public async Task EstablishCommunication_fails_when_inner_list_empty()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            cm.SendReplyFactory = msg =>
+            {
+                var badItem = SecsItemData.CreateList(
+                    SecsItemData.Binary(new byte[] { 0 }),
+                    SecsItemData.CreateList());
+                return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, badItem));
+            };
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                var result = await sut.EstablishCommunicationAsync();
+                Assert.False(result);
+            }
+        }
+
+        [Fact]
+        public async Task EstablishCommunication_fails_when_inner_list_has_one_child()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            cm.SendReplyFactory = msg =>
+            {
+                var badItem = SecsItemData.CreateList(
+                    SecsItemData.Binary(new byte[] { 0 }),
+                    SecsItemData.CreateList(SecsItemData.Ascii("MDLN")));
+                return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, badItem));
+            };
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                var result = await sut.EstablishCommunicationAsync();
+                Assert.False(result);
+            }
+        }
+
+        [Fact]
+        public async Task EstablishCommunication_fails_when_MDLN_is_not_Ascii()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            cm.SendReplyFactory = msg =>
+            {
+                var badItem = SecsItemData.CreateList(
+                    SecsItemData.Binary(new byte[] { 0 }),
+                    SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 1 }), SecsItemData.Ascii("SOFTREV")));
+                return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, badItem));
+            };
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                var result = await sut.EstablishCommunicationAsync();
+                Assert.False(result);
+            }
+        }
+
+        [Fact]
+        public async Task EstablishCommunication_fails_when_SOFTREV_is_not_Ascii()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            cm.SendReplyFactory = msg =>
+            {
+                var badItem = SecsItemData.CreateList(
+                    SecsItemData.Binary(new byte[] { 0 }),
+                    SecsItemData.CreateList(SecsItemData.Ascii("MDLN"), SecsItemData.U1(1)));
+                return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, badItem));
+            };
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                var result = await sut.EstablishCommunicationAsync();
+                Assert.False(result);
+            }
+        }
+
+        #endregion
+
+        #region Fix 10 — TOCTOU: atomic verify + transition
+
+        [Fact]
+        public async Task EstablishCommunication_fails_when_reconnect_between_verify_and_transition()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            var firstCall = true;
+            cm.SendReplyFactory = msg =>
+            {
+                if (msg.Stream == 1 && msg.Function == 13 && firstCall)
+                {
+                    firstCall = false;
+                    cm.State = ProtocolConnectionState.Disconnected;
+                    cm.RaiseStateChanged(new StateChangedEventArgs(
+                        ProtocolConnectionState.Selected, ProtocolConnectionState.Disconnected, StateChangeReason.CommunicationError));
+                    cm.State = ProtocolConnectionState.Selected;
+                    cm.RaiseStateChanged(new StateChangedEventArgs(
+                        ProtocolConnectionState.Disconnected, ProtocolConnectionState.Selected, StateChangeReason.SelectCompleted));
+                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
+                }
+                return MessageSendResult.Error("Unexpected");
+            };
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                var result = await sut.EstablishCommunicationAsync();
+                Assert.False(result);
+                Assert.Equal(GemCommunicationState.NotCommunicating, sut.GemState);
+            }
+        }
+
+        #endregion
+
+        #region Fix 11 — Command gate on IHsmsConnectionManager
+
+        [Fact]
+        public void GemService_sets_command_gate_on_connection_manager()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            Assert.Null(cm.CommandGate);
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                Assert.NotNull(cm.CommandGate);
+                Assert.True(cm.CommandGate(1, 13));
+                Assert.False(cm.CommandGate(2, 41));
+            }
+
+            Assert.Null(cm.CommandGate);
+        }
+
+        [Fact]
+        public async Task ConnectionManager_SendAsync_blocked_by_command_gate()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            cm.SendReplyFactory = msg =>
+                MessageSendResult.Success(new SecsMessageData(2, 42, false, msg.SystemByte, null));
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                var s2f41 = new SecsMessageData(2, 41, true, 100, null);
+                var result = await cm.SendAsync(s2f41);
+
+                Assert.False(result.IsSuccess);
+                Assert.Contains("blocked", result.ErrorMessage);
+                Assert.Equal(0, cm.SendCallCount);
+            }
+        }
+
+        [Fact]
+        public async Task ConnectionManager_SendAsync_allowed_through_gate_when_Online()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            cm.SendReplyFactory = StandardReplyFactory();
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                await sut.EstablishCommunicationAsync();
+                await sut.RequestOnlineAsync();
+
+                cm.SendReplyFactory = msg =>
+                    MessageSendResult.Success(new SecsMessageData(2, 42, false, msg.SystemByte, null));
+
+                var s2f41 = new SecsMessageData(2, 41, true, 100, null);
+                var result = await cm.SendAsync(s2f41);
+
+                Assert.True(result.IsSuccess);
+            }
+        }
+
+        #endregion
+
         #region Test infrastructure
 
         private class MockConnectionManager : IHsmsConnectionManager
         {
             public ProtocolConnectionState State { get; set; } = ProtocolConnectionState.Disconnected;
+            public Func<byte, byte, bool> CommandGate { get; set; }
             public Func<SecsMessageData, MessageSendResult> SendReplyFactory { get; set; }
             public Action<SecsMessageData, SecsMessageData> ReplyAction { get; set; }
+            public int SendCallCount { get; private set; }
 
             public event EventHandler<StateChangedEventArgs> StateChanged;
             public event EventHandler<PrimaryMessageReceivedEventArgs> PrimaryMessageReceived;
@@ -1041,6 +1215,14 @@ namespace HostSimulator.Tests
 
             public Task<MessageSendResult> SendAsync(SecsMessageData message, CancellationToken cancellationToken = default)
             {
+                var gate = CommandGate;
+                if (gate != null && !gate(message.Stream, message.Function))
+                {
+                    return Task.FromResult(MessageSendResult.Error(
+                        $"Command S{message.Stream}F{message.Function} blocked by command gate"));
+                }
+
+                SendCallCount++;
                 if (SendReplyFactory != null)
                     return Task.FromResult(SendReplyFactory(message));
                 return Task.FromResult(MessageSendResult.NotConnected());
