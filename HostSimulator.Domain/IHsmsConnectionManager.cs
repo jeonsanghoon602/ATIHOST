@@ -7,6 +7,7 @@ namespace HostSimulator.Domain
     public interface IHsmsConnectionManager : IDisposable
     {
         ProtocolConnectionState State { get; }
+        Func<byte, byte, bool> CommandGate { get; }
         event EventHandler<StateChangedEventArgs> StateChanged;
         event EventHandler<PrimaryMessageReceivedEventArgs> PrimaryMessageReceived;
         event EventHandler<SecsMessageData> UnexpectedMessageReceived;

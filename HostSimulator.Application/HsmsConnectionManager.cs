@@ -5,7 +5,7 @@ using HostSimulator.Domain;
 
 namespace HostSimulator.Application
 {
-    public sealed class HsmsConnectionManager : IHsmsConnectionManager
+    public sealed class HsmsConnectionManager : IHsmsConnectionManager, ICommandGateRegistration
     {
         private readonly Func<IProtocolAdapter> _adapterFactory;
         private readonly ILogger _logger;
@@ -20,6 +20,14 @@ namespace HostSimulator.Application
         private bool _initialConnecting;
 
         public ProtocolConnectionState State { get; private set; } = ProtocolConnectionState.Disconnected;
+        private Func<byte, byte, bool> _commandGate;
+
+        public Func<byte, byte, bool> CommandGate => _commandGate;
+
+        void ICommandGateRegistration.RegisterCommandGate(Func<byte, byte, bool> gate)
+        {
+            _commandGate = gate;
+        }
 
         public event EventHandler<StateChangedEventArgs> StateChanged;
         public event EventHandler<PrimaryMessageReceivedEventArgs> PrimaryMessageReceived;
@@ -130,15 +138,36 @@ namespace HostSimulator.Application
                 throw new ArgumentNullException(nameof(message));
 
             IProtocolAdapter adapter;
+            Func<byte, byte, bool> gate;
+
             lock (_lock)
             {
                 if (_disposed)
                     throw new ObjectDisposedException(nameof(HsmsConnectionManager));
                 adapter = _adapter;
+                gate = _commandGate;
             }
 
             if (adapter == null)
                 return Task.FromResult(MessageSendResult.NotConnected());
+
+            bool allowed = gate != null
+                ? gate(message.Stream, message.Function)
+                : IsAlwaysAllowed(message.Stream, message.Function);
+            if (!allowed)
+            {
+                return Task.FromResult(MessageSendResult.Error(
+                    $"Command S{message.Stream}F{message.Function} blocked by command gate"));
+            }
+
+            lock (_lock)
+            {
+                if (_adapter != adapter)
+                {
+                    return Task.FromResult(MessageSendResult.Error(
+                        $"Connection changed during send of S{message.Stream}F{message.Function}"));
+                }
+            }
 
             return adapter.SendAsync(message, cancellationToken);
         }
@@ -330,6 +359,21 @@ namespace HostSimulator.Application
         private void OnAdapterUnexpectedMessageReceived(object sender, SecsMessageData e)
         {
             UnexpectedMessageReceived?.Invoke(this, e);
+        }
+
+        private static bool IsAlwaysAllowed(byte stream, byte function)
+        {
+            if (stream == 1 && (function == 13 || function == 14))
+                return true;
+            if (stream == 1 && (function == 17 || function == 18))
+                return true;
+            if (stream == 1 && (function == 15 || function == 16))
+                return true;
+            if (stream == 1 && (function == 1 || function == 2))
+                return true;
+            if (stream == 9)
+                return true;
+            return false;
         }
 
         private void SetState(ProtocolConnectionState newState, StateChangeReason reason)
