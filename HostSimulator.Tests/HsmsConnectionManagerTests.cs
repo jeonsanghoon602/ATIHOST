@@ -590,21 +590,28 @@ namespace HostSimulator.Tests
         [Fact]
         public async Task GemService_offline_blocks_data_via_real_manager()
         {
-            StubAdapter adapter = null;
+            GemStubAdapter adapter = null;
             var manager = new HsmsConnectionManager(
-                () => { adapter = new StubAdapter(); return adapter; },
+                () => { adapter = new GemStubAdapter(); return adapter; },
                 new StubLogger());
 
             using (var gem = new GemService(manager, new StubLogger()))
             {
                 await manager.StartAsync(DefaultProfile());
+                await gem.EstablishCommunicationAsync();
+                await gem.RequestOnlineAsync();
+                Assert.Equal(GemCommunicationState.Online, gem.GemState);
 
+                await gem.RequestOfflineAsync();
+                Assert.Equal(GemCommunicationState.Offline, gem.GemState);
+
+                var sendCountBefore = adapter.SendCount;
                 var s2f41 = new SecsMessageData(2, 41, true, 100, null);
                 var result = await manager.SendAsync(s2f41);
 
                 Assert.False(result.IsSuccess);
                 Assert.Contains("blocked", result.ErrorMessage);
-                Assert.Equal(0, adapter.SendCount);
+                Assert.Equal(sendCountBefore, adapter.SendCount);
             }
 
             manager.Dispose();
@@ -658,6 +665,43 @@ namespace HostSimulator.Tests
 
             Assert.False(result.IsSuccess);
             Assert.Contains("blocked", result.ErrorMessage);
+
+            manager.Dispose();
+        }
+
+        [Fact]
+        public async Task SendAsync_blocks_after_reconnect_with_gem_gate()
+        {
+            GemStubAdapter adapter = null;
+            var profile = DefaultProfile(autoReconnect: false);
+            var manager = new HsmsConnectionManager(
+                () => { adapter = new GemStubAdapter(); return adapter; },
+                new StubLogger());
+
+            using (var gem = new GemService(manager, new StubLogger()))
+            {
+                await manager.StartAsync(profile);
+                await gem.EstablishCommunicationAsync();
+                await gem.RequestOnlineAsync();
+                Assert.Equal(GemCommunicationState.Online, gem.GemState);
+
+                var s2f41 = new SecsMessageData(2, 41, true, 100, null);
+                var allowed = await manager.SendAsync(s2f41);
+                Assert.True(allowed.IsSuccess);
+
+                await manager.StopAsync();
+                Assert.Equal(GemCommunicationState.Disabled, gem.GemState);
+
+                await manager.StartAsync(profile);
+                Assert.Equal(ProtocolConnectionState.Selected, manager.State);
+
+                var sendCountBefore = adapter.SendCount;
+                var blocked = await manager.SendAsync(s2f41);
+
+                Assert.False(blocked.IsSuccess);
+                Assert.Contains("blocked", blocked.ErrorMessage);
+                Assert.Equal(sendCountBefore, adapter.SendCount);
+            }
 
             manager.Dispose();
         }

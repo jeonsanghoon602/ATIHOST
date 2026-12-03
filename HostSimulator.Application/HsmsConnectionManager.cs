@@ -137,21 +137,22 @@ namespace HostSimulator.Application
             if (message == null)
                 throw new ArgumentNullException(nameof(message));
 
-            var gate = _commandGate;
-            bool allowed = gate != null
-                ? gate(message.Stream, message.Function)
-                : IsAlwaysAllowed(message.Stream, message.Function);
-            if (!allowed)
-            {
-                return Task.FromResult(MessageSendResult.Error(
-                    $"Command S{message.Stream}F{message.Function} blocked by command gate"));
-            }
-
             IProtocolAdapter adapter;
             lock (_lock)
             {
                 if (_disposed)
                     throw new ObjectDisposedException(nameof(HsmsConnectionManager));
+
+                var gate = _commandGate;
+                bool allowed = gate != null
+                    ? gate(message.Stream, message.Function)
+                    : IsAlwaysAllowed(message.Stream, message.Function);
+                if (!allowed)
+                {
+                    return Task.FromResult(MessageSendResult.Error(
+                        $"Command S{message.Stream}F{message.Function} blocked by command gate"));
+                }
+
                 adapter = _adapter;
             }
 
