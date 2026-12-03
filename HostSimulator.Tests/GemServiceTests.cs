@@ -1145,7 +1145,7 @@ namespace HostSimulator.Tests
                 Assert.False(cm.CommandGate(2, 41));
             }
 
-            Assert.NotNull(cm.CommandGate);
+            Assert.Null(cm.CommandGate);
         }
 
         [Fact]
@@ -1187,6 +1187,28 @@ namespace HostSimulator.Tests
             }
         }
 
+        [Fact]
+        public async Task Dispose_resets_gate_so_data_commands_blocked_after_reconnect()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            cm.SendReplyFactory = StandardReplyFactory();
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                await sut.EstablishCommunicationAsync();
+                await sut.RequestOnlineAsync();
+                Assert.NotNull(cm.CommandGate);
+            }
+
+            Assert.Null(cm.CommandGate);
+
+            var s2f41 = new SecsMessageData(2, 41, true, 100, null);
+            var result = await cm.SendAsync(s2f41);
+
+            Assert.False(result.IsSuccess);
+            Assert.Contains("blocked", result.ErrorMessage);
+        }
+
         #endregion
 
         #region Test infrastructure
@@ -1194,7 +1216,12 @@ namespace HostSimulator.Tests
         private class MockConnectionManager : IHsmsConnectionManager
         {
             public ProtocolConnectionState State { get; set; } = ProtocolConnectionState.Disconnected;
-            public Func<byte, byte, bool> CommandGate { get; set; }
+            public Func<byte, byte, bool> CommandGate { get; private set; }
+
+            public void RegisterCommandGate(Func<byte, byte, bool> gate)
+            {
+                CommandGate = gate;
+            }
             public Func<SecsMessageData, MessageSendResult> SendReplyFactory { get; set; }
             public Action<SecsMessageData, SecsMessageData> ReplyAction { get; set; }
             public int SendCallCount { get; private set; }
@@ -1216,7 +1243,10 @@ namespace HostSimulator.Tests
             public Task<MessageSendResult> SendAsync(SecsMessageData message, CancellationToken cancellationToken = default)
             {
                 var gate = CommandGate;
-                if (gate != null && !gate(message.Stream, message.Function))
+                bool allowed = gate != null
+                    ? gate(message.Stream, message.Function)
+                    : IsAlwaysAllowed(message.Stream, message.Function);
+                if (!allowed)
                 {
                     return Task.FromResult(MessageSendResult.Error(
                         $"Command S{message.Stream}F{message.Function} blocked by command gate"));
@@ -1226,6 +1256,16 @@ namespace HostSimulator.Tests
                 if (SendReplyFactory != null)
                     return Task.FromResult(SendReplyFactory(message));
                 return Task.FromResult(MessageSendResult.NotConnected());
+            }
+
+            private static bool IsAlwaysAllowed(byte stream, byte function)
+            {
+                if (stream == 1 && (function == 13 || function == 14)) return true;
+                if (stream == 1 && (function == 17 || function == 18)) return true;
+                if (stream == 1 && (function == 15 || function == 16)) return true;
+                if (stream == 1 && (function == 1 || function == 2)) return true;
+                if (stream == 9) return true;
+                return false;
             }
 
             public Task ReplyAsync(SecsMessageData primaryMessage, SecsMessageData replyMessage)

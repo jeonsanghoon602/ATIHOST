@@ -28,7 +28,7 @@ namespace HostSimulator.Application
 
             _stateMachine.StateChanged += OnGemStateMachineChanged;
             _connectionManager.StateChanged += OnConnectionStateChanged;
-            _connectionManager.CommandGate = _stateMachine.IsCommandAllowed;
+            _connectionManager.RegisterCommandGate(_stateMachine.IsCommandAllowed);
         }
 
         public async Task<bool> EstablishCommunicationAsync(CancellationToken cancellationToken = default)
@@ -247,6 +247,7 @@ namespace HostSimulator.Application
             if (_disposed) return;
             _disposed = true;
 
+            _connectionManager.RegisterCommandGate(null);
             _connectionManager.StateChanged -= OnConnectionStateChanged;
             _stateMachine.StateChanged -= OnGemStateMachineChanged;
         }

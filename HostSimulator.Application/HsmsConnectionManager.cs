@@ -20,7 +20,12 @@ namespace HostSimulator.Application
         private bool _initialConnecting;
 
         public ProtocolConnectionState State { get; private set; } = ProtocolConnectionState.Disconnected;
-        public Func<byte, byte, bool> CommandGate { get; set; }
+        private Func<byte, byte, bool> _commandGate;
+
+        public void RegisterCommandGate(Func<byte, byte, bool> gate)
+        {
+            _commandGate = gate;
+        }
 
         public event EventHandler<StateChangedEventArgs> StateChanged;
         public event EventHandler<PrimaryMessageReceivedEventArgs> PrimaryMessageReceived;
@@ -130,7 +135,7 @@ namespace HostSimulator.Application
             if (message == null)
                 throw new ArgumentNullException(nameof(message));
 
-            var gate = CommandGate;
+            var gate = _commandGate;
             bool allowed = gate != null
                 ? gate(message.Stream, message.Function)
                 : IsAlwaysAllowed(message.Stream, message.Function);
@@ -345,7 +350,17 @@ namespace HostSimulator.Application
 
         private static bool IsAlwaysAllowed(byte stream, byte function)
         {
-            return stream == 1 || stream == 9;
+            if (stream == 1 && (function == 13 || function == 14))
+                return true;
+            if (stream == 1 && (function == 17 || function == 18))
+                return true;
+            if (stream == 1 && (function == 15 || function == 16))
+                return true;
+            if (stream == 1 && (function == 1 || function == 2))
+                return true;
+            if (stream == 9)
+                return true;
+            return false;
         }
 
         private void SetState(ProtocolConnectionState newState, StateChangeReason reason)
