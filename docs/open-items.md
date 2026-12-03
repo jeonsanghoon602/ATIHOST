@@ -55,3 +55,15 @@
 | 2026-11-04 | OI-012 | x64 Platform Target 확정 (HOST-003 SDK PoC) | 개발팀 |
 | 2026-11-04 | OI-013 | XGem300Pro로 예비 시험 후 최종 로컬 시험용 Equipment Simulator를 Root_ROE2.exe로 변경. Host=Active, IP=127.0.0.1, Port=6000, Device ID=1 | 사용자 / 개발팀 |
 | 2026-11-04 | OI-014 | Secs4Net 2.4.4 선정 확정 (HOST-003 SDK PoC, docs/secs4net-sdk-evaluation.md 참조) | 개발팀 |
+
+## 5. HOST-008 반영 현황
+
+출처: `SUN2 micron DQ.xls` → `scripts/export_catalog.ps1` → `HostSimulator.Infrastructure/Catalog/sun2-micron.catalog.json`
+
+| ID | 상태 | 내용 |
+|----|------|------|
+| OI-005 | 반영 | CEID 141개 (워크북 143행 중 CEID 4021, 4022가 이름이 같은 행으로 중복되어 RPTID를 합쳐 병합) |
+| OI-006 | 반영 | RPTID 12개와 VID 연결 |
+| OI-007 | 반영 | VID 244개와 Data Type (SV/DVVAL/ECV 시트) |
+| OI-008 | **미확정** | Alarm 시트가 비어 있어 ALID 목록 없음. 알 수 없는 ALID는 기록만 한다. |
+| OI-009 | **미확정** | 워크북에 RCMD/Parameter 정의가 없어 `remoteCommands`가 비어 있다. 사양 확보 후 JSON에 추가한다. |
