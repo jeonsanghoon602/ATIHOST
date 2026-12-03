@@ -12,6 +12,8 @@ namespace HostSimulator.Application
         private readonly IHsmsConnectionManager _connectionManager;
         private readonly GemStateMachine _stateMachine;
         private readonly ILogger _logger;
+        private readonly object _generationLock = new object();
+        private long _connectionGeneration;
         private bool _disposed;
 
         public GemCommunicationState GemState => _stateMachine.CurrentState;
@@ -42,6 +44,8 @@ namespace HostSimulator.Application
             {
                 _stateMachine.TryTransition(GemCommunicationState.NotCommunicating, "HSMS Selected");
             }
+
+            var generation = GetGeneration();
 
             var s1f13 = new SecsMessageData(
                 stream: 1,
@@ -77,9 +81,9 @@ namespace HostSimulator.Application
                 return false;
             }
 
-            if (_connectionManager.State != ProtocolConnectionState.Selected)
+            if (!VerifyConnection(generation))
             {
-                _logger.Warn("HSMS disconnected during EstablishCommunication.");
+                _logger.Warn("HSMS connection changed during EstablishCommunication.");
                 return false;
             }
 
@@ -103,6 +107,8 @@ namespace HostSimulator.Application
                 _logger.Warn($"RequestOnline requires CommunicationEstablished or Offline state, current: {_stateMachine.CurrentState}");
                 return false;
             }
+
+            var generation = GetGeneration();
 
             var s1f17 = new SecsMessageData(
                 stream: 1,
@@ -138,9 +144,9 @@ namespace HostSimulator.Application
                 return false;
             }
 
-            if (_connectionManager.State != ProtocolConnectionState.Selected)
+            if (!VerifyConnection(generation))
             {
-                _logger.Warn("HSMS disconnected during RequestOnline.");
+                _logger.Warn("HSMS connection changed during RequestOnline.");
                 return false;
             }
 
@@ -166,6 +172,8 @@ namespace HostSimulator.Application
                 _logger.Warn($"RequestOffline requires Online state, current: {_stateMachine.CurrentState}");
                 return false;
             }
+
+            var generation = GetGeneration();
 
             var s1f15 = new SecsMessageData(
                 stream: 1,
@@ -201,9 +209,9 @@ namespace HostSimulator.Application
                 return false;
             }
 
-            if (_connectionManager.State != ProtocolConnectionState.Selected)
+            if (!VerifyConnection(generation))
             {
-                _logger.Warn("HSMS disconnected during RequestOffline.");
+                _logger.Warn("HSMS connection changed during RequestOffline.");
                 return false;
             }
 
@@ -234,6 +242,18 @@ namespace HostSimulator.Application
             return _connectionManager.SendAsync(message, cancellationToken);
         }
 
+        public Task ReplyAsync(SecsMessageData primaryMessage, SecsMessageData replyMessage)
+        {
+            ThrowIfDisposed();
+
+            if (primaryMessage == null)
+                throw new ArgumentNullException(nameof(primaryMessage));
+            if (replyMessage == null)
+                throw new ArgumentNullException(nameof(replyMessage));
+
+            return _connectionManager.ReplyAsync(primaryMessage, replyMessage);
+        }
+
         public bool IsCommandAllowed(byte stream, byte function)
         {
             return _stateMachine.IsCommandAllowed(stream, function);
@@ -258,6 +278,7 @@ namespace HostSimulator.Application
             else if (e.NewState == ProtocolConnectionState.Disconnected
                      || e.NewState == ProtocolConnectionState.Disconnecting)
             {
+                IncrementGeneration();
                 _stateMachine.Reset("HSMS disconnected");
             }
         }
@@ -265,6 +286,33 @@ namespace HostSimulator.Application
         private void OnGemStateMachineChanged(object sender, GemStateChangedEventArgs e)
         {
             GemStateChanged?.Invoke(this, e);
+        }
+
+        private long GetGeneration()
+        {
+            lock (_generationLock)
+            {
+                return _connectionGeneration;
+            }
+        }
+
+        private void IncrementGeneration()
+        {
+            lock (_generationLock)
+            {
+                _connectionGeneration++;
+            }
+        }
+
+        private bool VerifyConnection(long expectedGeneration)
+        {
+            if (_connectionManager.State != ProtocolConnectionState.Selected)
+                return false;
+
+            lock (_generationLock)
+            {
+                return _connectionGeneration == expectedGeneration;
+            }
         }
 
         private static bool ValidateReply(SecsMessageData reply, byte expectedStream, byte expectedFunction)
@@ -279,7 +327,11 @@ namespace HostSimulator.Application
             if (reply?.Item == null || reply.Item.Format != SecsDataFormat.List)
                 return ParseFailure;
 
-            if (reply.Item.Children == null || reply.Item.Children.Count < 1)
+            if (reply.Item.Children == null || reply.Item.Children.Count != 2)
+                return ParseFailure;
+
+            var secondChild = reply.Item.Children[1];
+            if (secondChild == null || secondChild.Format != SecsDataFormat.List)
                 return ParseFailure;
 
             return ExtractBinaryByte(reply.Item.Children[0]);
@@ -301,7 +353,7 @@ namespace HostSimulator.Application
             if (item.Format != SecsDataFormat.Binary)
                 return ParseFailure;
 
-            if (!(item.Value is byte[] bytes) || bytes.Length < 1)
+            if (!(item.Value is byte[] bytes) || bytes.Length != 1)
                 return ParseFailure;
 
             return bytes[0];

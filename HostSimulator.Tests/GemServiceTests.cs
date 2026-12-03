@@ -12,25 +12,23 @@ namespace HostSimulator.Tests
     {
         private readonly StubLogger _logger = new StubLogger();
 
+        private static SecsItemData MakeCommAckItem(byte commAck)
+        {
+            return SecsItemData.CreateList(
+                SecsItemData.Binary(new byte[] { commAck }),
+                SecsItemData.CreateList(SecsItemData.Ascii("MDLN"), SecsItemData.Ascii("SOFTREV")));
+        }
+
         private static Func<SecsMessageData, MessageSendResult> StandardReplyFactory()
         {
             return msg =>
             {
                 if (msg.Stream == 1 && msg.Function == 13)
-                {
-                    var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
                 if (msg.Stream == 1 && msg.Function == 17)
-                {
-                    var onlAck = SecsItemData.Binary(new byte[] { 0 });
-                    return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, onlAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, SecsItemData.Binary(new byte[] { 0 })));
                 if (msg.Stream == 1 && msg.Function == 15)
-                {
-                    var oflAck = SecsItemData.Binary(new byte[] { 0 });
-                    return MessageSendResult.Success(new SecsMessageData(1, 16, false, msg.SystemByte, oflAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 16, false, msg.SystemByte, SecsItemData.Binary(new byte[] { 0 })));
                 return MessageSendResult.Error("Unexpected");
             };
         }
@@ -96,10 +94,7 @@ namespace HostSimulator.Tests
         {
             var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
             cm.SendReplyFactory = msg =>
-            {
-                var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 1 }));
-                return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-            };
+                MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(1)));
 
             using (var sut = new GemService(cm, _logger))
             {
@@ -160,15 +155,9 @@ namespace HostSimulator.Tests
             cm.SendReplyFactory = msg =>
             {
                 if (msg.Stream == 1 && msg.Function == 13)
-                {
-                    var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
                 if (msg.Stream == 1 && msg.Function == 17)
-                {
-                    var onlAck = SecsItemData.Binary(new byte[] { 1 });
-                    return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, onlAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, SecsItemData.Binary(new byte[] { 1 })));
                 return MessageSendResult.Error("Unexpected");
             };
 
@@ -362,10 +351,7 @@ namespace HostSimulator.Tests
         {
             var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
             cm.SendReplyFactory = msg =>
-            {
-                var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                return MessageSendResult.Success(new SecsMessageData(2, 42, false, msg.SystemByte, commAck));
-            };
+                MessageSendResult.Success(new SecsMessageData(2, 42, false, msg.SystemByte, MakeCommAckItem(0)));
 
             using (var sut = new GemService(cm, _logger))
             {
@@ -408,7 +394,9 @@ namespace HostSimulator.Tests
             var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
             cm.SendReplyFactory = msg =>
             {
-                var badAck = SecsItemData.CreateList(SecsItemData.Ascii("0"));
+                var badAck = SecsItemData.CreateList(
+                    SecsItemData.Ascii("0"),
+                    SecsItemData.CreateList(SecsItemData.Ascii("MDLN"), SecsItemData.Ascii("SOFTREV")));
                 return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, badAck));
             };
 
@@ -425,7 +413,9 @@ namespace HostSimulator.Tests
             var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
             cm.SendReplyFactory = msg =>
             {
-                var badAck = SecsItemData.CreateList(SecsItemData.U1(0));
+                var badAck = SecsItemData.CreateList(
+                    SecsItemData.U1(0),
+                    SecsItemData.CreateList(SecsItemData.Ascii("MDLN"), SecsItemData.Ascii("SOFTREV")));
                 return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, badAck));
             };
 
@@ -442,7 +432,9 @@ namespace HostSimulator.Tests
             var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
             cm.SendReplyFactory = msg =>
             {
-                var badAck = SecsItemData.CreateList(SecsItemData.Binary(Array.Empty<byte>()));
+                var badAck = SecsItemData.CreateList(
+                    SecsItemData.Binary(Array.Empty<byte>()),
+                    SecsItemData.CreateList(SecsItemData.Ascii("MDLN"), SecsItemData.Ascii("SOFTREV")));
                 return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, badAck));
             };
 
@@ -474,10 +466,7 @@ namespace HostSimulator.Tests
             cm.SendReplyFactory = msg =>
             {
                 if (msg.Stream == 1 && msg.Function == 13)
-                {
-                    var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
                 return MessageSendResult.Success(new SecsMessageData(2, 0, false, msg.SystemByte, SecsItemData.Binary(new byte[] { 0 })));
             };
 
@@ -496,10 +485,7 @@ namespace HostSimulator.Tests
             cm.SendReplyFactory = msg =>
             {
                 if (msg.Stream == 1 && msg.Function == 13)
-                {
-                    var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
                 return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, null));
             };
 
@@ -518,10 +504,7 @@ namespace HostSimulator.Tests
             cm.SendReplyFactory = msg =>
             {
                 if (msg.Stream == 1 && msg.Function == 13)
-                {
-                    var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
                 return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, SecsItemData.Ascii("0")));
             };
 
@@ -540,14 +523,9 @@ namespace HostSimulator.Tests
             cm.SendReplyFactory = msg =>
             {
                 if (msg.Stream == 1 && msg.Function == 13)
-                {
-                    var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
                 if (msg.Stream == 1 && msg.Function == 17)
-                {
                     return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, SecsItemData.Binary(new byte[] { 0 })));
-                }
                 return MessageSendResult.Success(new SecsMessageData(9, 0, false, msg.SystemByte, SecsItemData.Binary(new byte[] { 0 })));
             };
 
@@ -567,10 +545,7 @@ namespace HostSimulator.Tests
             cm.SendReplyFactory = msg =>
             {
                 if (msg.Stream == 1 && msg.Function == 13)
-                {
-                    var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
                 if (msg.Stream == 1 && msg.Function == 17)
                     return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, SecsItemData.Binary(new byte[] { 0 })));
                 return MessageSendResult.Success(new SecsMessageData(1, 16, false, msg.SystemByte, null));
@@ -598,9 +573,7 @@ namespace HostSimulator.Tests
                 cm.State = ProtocolConnectionState.Disconnected;
                 cm.RaiseStateChanged(new StateChangedEventArgs(
                     ProtocolConnectionState.Selected, ProtocolConnectionState.Disconnected, StateChangeReason.CommunicationError));
-
-                var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
+                return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
             };
 
             using (var sut = new GemService(cm, _logger))
@@ -615,15 +588,10 @@ namespace HostSimulator.Tests
         public async Task RequestOnline_fails_when_HSMS_disconnects_during_send()
         {
             var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
-            var callCount = 0;
             cm.SendReplyFactory = msg =>
             {
-                callCount++;
                 if (msg.Stream == 1 && msg.Function == 13)
-                {
-                    var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
                 if (msg.Stream == 1 && msg.Function == 17)
                 {
                     cm.State = ProtocolConnectionState.Disconnected;
@@ -650,10 +618,7 @@ namespace HostSimulator.Tests
             cm.SendReplyFactory = msg =>
             {
                 if (msg.Stream == 1 && msg.Function == 13)
-                {
-                    var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
                 if (msg.Stream == 1 && msg.Function == 17)
                     return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, SecsItemData.Binary(new byte[] { 0 })));
                 if (msg.Stream == 1 && msg.Function == 15)
@@ -706,10 +671,7 @@ namespace HostSimulator.Tests
             cm.SendReplyFactory = msg =>
             {
                 if (msg.Stream == 1 && msg.Function == 13)
-                {
-                    var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
                 if (msg.Stream == 1 && msg.Function == 17)
                     return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, SecsItemData.Binary(new byte[] { 0 })));
                 if (msg.Stream == 2 && msg.Function == 41)
@@ -734,10 +696,7 @@ namespace HostSimulator.Tests
         {
             var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
             cm.SendReplyFactory = msg =>
-            {
-                var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-            };
+                MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
 
             using (var sut = new GemService(cm, _logger))
             {
@@ -800,15 +759,9 @@ namespace HostSimulator.Tests
             cm.SendReplyFactory = msg =>
             {
                 if (msg.Stream == 1 && msg.Function == 13)
-                {
-                    var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
                 if (msg.Stream == 1 && msg.Function == 17)
-                {
-                    var onlAck = SecsItemData.Binary(new byte[] { 2 });
-                    return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, onlAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, SecsItemData.Binary(new byte[] { 2 })));
                 return MessageSendResult.Error("Unexpected");
             };
 
@@ -831,15 +784,9 @@ namespace HostSimulator.Tests
                 cm.SendReplyFactory = msg =>
                 {
                     if (msg.Stream == 1 && msg.Function == 13)
-                    {
-                        var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                        return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-                    }
+                        return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
                     if (msg.Stream == 1 && msg.Function == 17)
-                    {
-                        var onlAck = SecsItemData.Binary(new byte[] { ack });
-                        return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, onlAck));
-                    }
+                        return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, SecsItemData.Binary(new byte[] { ack })));
                     return MessageSendResult.Error("Unexpected");
                 };
 
@@ -861,15 +808,9 @@ namespace HostSimulator.Tests
             cm.SendReplyFactory = msg =>
             {
                 if (msg.Stream == 1 && msg.Function == 13)
-                {
-                    var commAck = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
-                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, commAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
                 if (msg.Stream == 1 && msg.Function == 17)
-                {
-                    var onlAck = SecsItemData.Binary(new byte[] { 3 });
-                    return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, onlAck));
-                }
+                    return MessageSendResult.Success(new SecsMessageData(1, 18, false, msg.SystemByte, SecsItemData.Binary(new byte[] { 3 })));
                 return MessageSendResult.Error("Unexpected");
             };
 
@@ -885,12 +826,204 @@ namespace HostSimulator.Tests
 
         #endregion
 
+        #region Fix 5 — S1F14 structure validation (second child must be list)
+
+        [Fact]
+        public async Task EstablishCommunication_fails_when_S1F14_has_only_one_child()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            cm.SendReplyFactory = msg =>
+            {
+                var badItem = SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }));
+                return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, badItem));
+            };
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                var result = await sut.EstablishCommunicationAsync();
+                Assert.False(result);
+            }
+        }
+
+        [Fact]
+        public async Task EstablishCommunication_fails_when_S1F14_second_child_is_not_list()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            cm.SendReplyFactory = msg =>
+            {
+                var badItem = SecsItemData.CreateList(
+                    SecsItemData.Binary(new byte[] { 0 }),
+                    SecsItemData.Ascii("NotAList"));
+                return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, badItem));
+            };
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                var result = await sut.EstablishCommunicationAsync();
+                Assert.False(result);
+            }
+        }
+
+        [Fact]
+        public async Task EstablishCommunication_fails_when_S1F14_has_three_children()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            cm.SendReplyFactory = msg =>
+            {
+                var badItem = SecsItemData.CreateList(
+                    SecsItemData.Binary(new byte[] { 0 }),
+                    SecsItemData.CreateList(SecsItemData.Ascii("MDLN"), SecsItemData.Ascii("SOFTREV")),
+                    SecsItemData.Ascii("Extra"));
+                return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, badItem));
+            };
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                var result = await sut.EstablishCommunicationAsync();
+                Assert.False(result);
+            }
+        }
+
+        [Fact]
+        public async Task EstablishCommunication_fails_when_COMMACK_Binary_oversized()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            cm.SendReplyFactory = msg =>
+            {
+                var badItem = SecsItemData.CreateList(
+                    SecsItemData.Binary(new byte[] { 0, 0 }),
+                    SecsItemData.CreateList(SecsItemData.Ascii("MDLN"), SecsItemData.Ascii("SOFTREV")));
+                return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, badItem));
+            };
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                var result = await sut.EstablishCommunicationAsync();
+                Assert.False(result);
+            }
+        }
+
+        #endregion
+
+        #region Fix 6 — Connection generation prevents stale ACK
+
+        [Fact]
+        public async Task EstablishCommunication_fails_when_connection_reconnects_during_send()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            cm.SendReplyFactory = msg =>
+            {
+                if (msg.Stream == 1 && msg.Function == 13)
+                {
+                    cm.State = ProtocolConnectionState.Disconnected;
+                    cm.RaiseStateChanged(new StateChangedEventArgs(
+                        ProtocolConnectionState.Selected, ProtocolConnectionState.Disconnected, StateChangeReason.CommunicationError));
+
+                    cm.State = ProtocolConnectionState.Selected;
+                    cm.RaiseStateChanged(new StateChangedEventArgs(
+                        ProtocolConnectionState.Disconnected, ProtocolConnectionState.Selected, StateChangeReason.SelectCompleted));
+
+                    return MessageSendResult.Success(new SecsMessageData(1, 14, false, msg.SystemByte, MakeCommAckItem(0)));
+                }
+                return MessageSendResult.Error("Unexpected");
+            };
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                var result = await sut.EstablishCommunicationAsync();
+                Assert.False(result);
+            }
+        }
+
+        #endregion
+
+        #region Fix 7 — SendAsync adapter not called when gated
+
+        [Fact]
+        public async Task SendAsync_does_not_call_adapter_when_blocked()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            var adapterCallCount = 0;
+            cm.SendReplyFactory = msg =>
+            {
+                adapterCallCount++;
+                return MessageSendResult.Success(new SecsMessageData(2, 42, false, msg.SystemByte, null));
+            };
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                var s2f41 = new SecsMessageData(2, 41, true, 100, null);
+                var result = await sut.SendAsync(s2f41);
+
+                Assert.False(result.IsSuccess);
+                Assert.Equal(0, adapterCallCount);
+            }
+        }
+
+        #endregion
+
+        #region Fix 8 — ReplyAsync
+
+        [Fact]
+        public async Task ReplyAsync_delegates_to_connection_manager()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            var replyCalled = false;
+            cm.ReplyAction = (primary, reply) => replyCalled = true;
+
+            using (var sut = new GemService(cm, _logger))
+            {
+                var primary = new SecsMessageData(1, 13, true, 100, null);
+                var reply = new SecsMessageData(1, 14, false, 100, MakeCommAckItem(0));
+                await sut.ReplyAsync(primary, reply);
+
+                Assert.True(replyCalled);
+            }
+        }
+
+        [Fact]
+        public void ReplyAsync_throws_on_null_primaryMessage()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            using (var sut = new GemService(cm, _logger))
+            {
+                var reply = new SecsMessageData(1, 14, false, 100, null);
+                Assert.ThrowsAsync<ArgumentNullException>(() => sut.ReplyAsync(null, reply));
+            }
+        }
+
+        [Fact]
+        public void ReplyAsync_throws_on_null_replyMessage()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            using (var sut = new GemService(cm, _logger))
+            {
+                var primary = new SecsMessageData(1, 13, true, 100, null);
+                Assert.ThrowsAsync<ArgumentNullException>(() => sut.ReplyAsync(primary, null));
+            }
+        }
+
+        [Fact]
+        public void ReplyAsync_throws_when_disposed()
+        {
+            var cm = new MockConnectionManager { State = ProtocolConnectionState.Selected };
+            var sut = new GemService(cm, _logger);
+            sut.Dispose();
+
+            var primary = new SecsMessageData(1, 13, true, 100, null);
+            var reply = new SecsMessageData(1, 14, false, 100, null);
+            Assert.ThrowsAsync<ObjectDisposedException>(() => sut.ReplyAsync(primary, reply));
+        }
+
+        #endregion
+
         #region Test infrastructure
 
         private class MockConnectionManager : IHsmsConnectionManager
         {
             public ProtocolConnectionState State { get; set; } = ProtocolConnectionState.Disconnected;
             public Func<SecsMessageData, MessageSendResult> SendReplyFactory { get; set; }
+            public Action<SecsMessageData, SecsMessageData> ReplyAction { get; set; }
 
             public event EventHandler<StateChangedEventArgs> StateChanged;
             public event EventHandler<PrimaryMessageReceivedEventArgs> PrimaryMessageReceived;
@@ -914,7 +1047,10 @@ namespace HostSimulator.Tests
             }
 
             public Task ReplyAsync(SecsMessageData primaryMessage, SecsMessageData replyMessage)
-                => Task.CompletedTask;
+            {
+                ReplyAction?.Invoke(primaryMessage, replyMessage);
+                return Task.CompletedTask;
+            }
 
             public void Dispose() { }
         }
