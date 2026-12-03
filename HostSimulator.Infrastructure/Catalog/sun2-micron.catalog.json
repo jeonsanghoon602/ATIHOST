@@ -1,0 +1,2918 @@
+{
+    "name":  "SUN2_MICRON",
+    "autoReply":  {
+                      "S5F1":  true,
+                      "S6F11":  true
+                  },
+    "events":  [
+                   {
+                       "ceid":  1,
+                       "name":  "Offline",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Control State is offline"
+                   },
+                   {
+                       "ceid":  2,
+                       "name":  "Local",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Control State is Local."
+                   },
+                   {
+                       "ceid":  3,
+                       "name":  "Remote",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Control State is Remote."
+                   },
+                   {
+                       "ceid":  4,
+                       "name":  "OperatorCommand",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Operator send command."
+                   },
+                   {
+                       "ceid":  8,
+                       "name":  "EquipmentConstantChanged",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Equipment Constants is changed."
+                   },
+                   {
+                       "ceid":  9,
+                       "name":  "ProcessProgramChanged",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Process Program is changed."
+                   },
+                   {
+                       "ceid":  10,
+                       "name":  "ProcessRecipeSeleted",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Process Recipe is selected."
+                   },
+                   {
+                       "ceid":  11,
+                       "name":  "MaterialReceived",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Meterial is received."
+                   },
+                   {
+                       "ceid":  12,
+                       "name":  "MaterialRemoved",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Material is removed."
+                   },
+                   {
+                       "ceid":  13,
+                       "name":  "SpoolActivated",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Spool is activated."
+                   },
+                   {
+                       "ceid":  14,
+                       "name":  "SpoolDeactivated",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Spool is de-activated."
+                   },
+                   {
+                       "ceid":  15,
+                       "name":  "SpoolTransmitFailure",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Spool Transmit is failed."
+                   },
+                   {
+                       "ceid":  16,
+                       "name":  "MessageRecognition",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Message is recognized by user."
+                   },
+                   {
+                       "ceid":  4001,
+                       "name":  "PJ_NoStateToQueued",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to QUEUED."
+                   },
+                   {
+                       "ceid":  4002,
+                       "name":  "PJ_QueuedToSettingUp",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to SETTINGUP."
+                   },
+                   {
+                       "ceid":  4003,
+                       "name":  "PJ_SettingUpToWaitingForStart",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to WAITINGFORSTART."
+                   },
+                   {
+                       "ceid":  4004,
+                       "name":  "PJ_SettingUpToProcessing",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         4000,
+                                         1001,
+                                         1002,
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to PROCESSING."
+                   },
+                   {
+                       "ceid":  4005,
+                       "name":  "PJ_WaitingForStartToProcessing",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to PROCESSING."
+                   },
+                   {
+                       "ceid":  4006,
+                       "name":  "PJ_ProcessingToProcessComplete",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002,
+                                         4000
+                                     ],
+                       "description":  "Process Job State is changed to PROCESSINGCOMPLETE."
+                   },
+                   {
+                       "ceid":  4007,
+                       "name":  "PJ_ProcessCompleteToComplete",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         4000,
+                                         14000,
+                                         19901
+                                     ],
+                       "description":  "Process Job State is changed to COMPLETE."
+                   },
+                   {
+                       "ceid":  4008,
+                       "name":  "PJ_AbortedToComplete",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to COMPLETE."
+                   },
+                   {
+                       "ceid":  4009,
+                       "name":  "PJ_StoppedToComplete",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to COMPLETE."
+                   },
+                   {
+                       "ceid":  4010,
+                       "name":  "PJ_ExecutingToPausing",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to PAUSING."
+                   },
+                   {
+                       "ceid":  4011,
+                       "name":  "PJ_PausingToPaused",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to PAUSED."
+                   },
+                   {
+                       "ceid":  4012,
+                       "name":  "PJ_PauseToExecuting",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to EXECUTING."
+                   },
+                   {
+                       "ceid":  4013,
+                       "name":  "PJ_ExecutingToStopping",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to STOPPING."
+                   },
+                   {
+                       "ceid":  4014,
+                       "name":  "PJ_PauseToStopping",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to STOPPING."
+                   },
+                   {
+                       "ceid":  4015,
+                       "name":  "PJ_ExecutingToAborting",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to ABORTING."
+                   },
+                   {
+                       "ceid":  4016,
+                       "name":  "PJ_StoppingToAborting",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to ABORTING."
+                   },
+                   {
+                       "ceid":  4017,
+                       "name":  "PJ_PauseToAborting",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to ABORTING."
+                   },
+                   {
+                       "ceid":  4018,
+                       "name":  "PJ_AbortingToAborted",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to ABORTED."
+                   },
+                   {
+                       "ceid":  4019,
+                       "name":  "PJ_StoppingToStopped",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to STOPPED."
+                   },
+                   {
+                       "ceid":  4020,
+                       "name":  "PJ_QueuedToNoState",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is removed."
+                   },
+                   {
+                       "ceid":  4021,
+                       "name":  "PJ_AnyPostActiveToComplete",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is removed."
+                   },
+                   {
+                       "ceid":  4022,
+                       "name":  "PJ_Deleted",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         14000
+                                     ],
+                       "description":  "Process Job State is changed to Deleted."
+                   },
+                   {
+                       "ceid":  5001,
+                       "name":  "Carrier_NoStateToWaitingForHost",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002,
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Carrier ID Status is changed to IDWAITINGFORHOST."
+                   },
+                   {
+                       "ceid":  5002,
+                       "name":  "Carrier_NoStateToIDVerificationOK",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Carrier ID Status is changed to IDVERIFICATIONOK."
+                   },
+                   {
+                       "ceid":  5003,
+                       "name":  "Carrier_NoStateToIDVerificationFail",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Carrier ID Status is changed to IDVERIFICATIONFAIL."
+                   },
+                   {
+                       "ceid":  5004,
+                       "name":  "Carrier_IDNotReadToIDVerificationOK",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Carrier ID Status is changed to IDVERIFICATIONOK."
+                   },
+                   {
+                       "ceid":  5005,
+                       "name":  "Carrier_WaitingForHostToIDVerificationOK",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Carrier ID Status is changed to IDVERIFICATIONOK."
+                   },
+                   {
+                       "ceid":  5006,
+                       "name":  "Carrier_WaitingForHostToIDVerificationFail",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Carrier ID Status is changed to IDVERIFICATIONFAIL."
+                   },
+                   {
+                       "ceid":  5007,
+                       "name":  "Carrier_IDNotReadToWaitingForHost",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Carrier ID Status is changed to IDWAITINGFORHOST."
+                   },
+                   {
+                       "ceid":  5008,
+                       "name":  "Carrier_SlotMapNotReadToSlotMapVerificationOK",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Carrier SlotMap Status is changed to SLOTMAPVERIFICATIONOK."
+                   },
+                   {
+                       "ceid":  5009,
+                       "name":  "Carrier_SlotMapNotReadToWaitingForHost",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002,
+                                         11001,
+                                         11002,
+                                         18700
+                                     ],
+                       "description":  "Carrier SlotMap Status is changed to WAITINGFORHOST."
+                   },
+                   {
+                       "ceid":  5010,
+                       "name":  "Carrier_WaitingForHostToSlotMapVerificationOK",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002,
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Carrier SlotMap Status is changed to SLOTMAPVERIFICATIONOK."
+                   },
+                   {
+                       "ceid":  5011,
+                       "name":  "Carrier_WaitingForHostToSlotMapVerificationFail",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Carrier SlotMap Status is changed to SLOTMAPVERIFICATIONFAIL."
+                   },
+                   {
+                       "ceid":  5012,
+                       "name":  "Carrier_NotAccessedToInAccess",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11002
+                                     ],
+                       "description":  "Carrier Accessing Status is changed to INACCESS."
+                   },
+                   {
+                       "ceid":  5013,
+                       "name":  "Carrier_InAccessToCarrierComplete",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11002
+                                     ],
+                       "description":  "Carrier Accessing Status is changed to CARRIERCOMPLETE."
+                   },
+                   {
+                       "ceid":  5014,
+                       "name":  "Carrier_InAccessToCarrierStopped",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11002
+                                     ],
+                       "description":  "Carrier Accessing Status is changed to CARRIERSTOPPED."
+                   },
+                   {
+                       "ceid":  5015,
+                       "name":  "Carrier_IDReadFailed",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001
+                                     ],
+                       "description":  "Carrier ID Status is changed to IDREADFAILED."
+                   },
+                   {
+                       "ceid":  5016,
+                       "name":  "Carrier_IDDeleted",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11002
+                                     ],
+                       "description":  "Carrier ID Status is changed to IDDELETED."
+                   },
+                   {
+                       "ceid":  5017,
+                       "name":  "Carrier_IDUnknown",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001
+                                     ],
+                       "description":  "Carrier ID Status is changed to IDUNKNOWN."
+                   },
+                   {
+                       "ceid":  5018,
+                       "name":  "Carrier_LocationChanged",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11002
+                                     ],
+                       "description":  "Carrier Location is changed."
+                   },
+                   {
+                       "ceid":  5019,
+                       "name":  "Carrier_BufferCapacityChanged",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Carrier Buffer Capacity is changed."
+                   },
+                   {
+                       "ceid":  5020,
+                       "name":  "LoadPort_NoStateToOutOfService",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Transfer State is changed to OUTOFSERVICE."
+                   },
+                   {
+                       "ceid":  5021,
+                       "name":  "LoadPort_NoStateToInService",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Transfer State is changed to INSERVICE."
+                   },
+                   {
+                       "ceid":  5022,
+                       "name":  "LoadPort_OutOfServiceToInService",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Transfer State is changed to INSERVICE."
+                   },
+                   {
+                       "ceid":  5023,
+                       "name":  "LoadPort_InServiceToOutOfService",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Transfer State is changed to OUTOFSERVICE."
+                   },
+                   {
+                       "ceid":  5024,
+                       "name":  "LoadPort_InServiceToTransferReady",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Transfer State is changed to TRANSFERREADY."
+                   },
+                   {
+                       "ceid":  5025,
+                       "name":  "LoadPort_InServiceToTransferBlocked",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Transfer State is changed to TRANSFERBLOCKED."
+                   },
+                   {
+                       "ceid":  5026,
+                       "name":  "LoadPort_TransferReadyToReadyToLoad",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Transfer State is changed to READYTOLOAD."
+                   },
+                   {
+                       "ceid":  5027,
+                       "name":  "LoadPort_TransferReadyToReadyToUnload",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Transfer State is changed to READYTOUNLOAD."
+                   },
+                   {
+                       "ceid":  5028,
+                       "name":  "LoadPort_ReadyToLoadToTransferBlocked",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002,
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Transfer State is changed to TRANSFERBLOCKED."
+                   },
+                   {
+                       "ceid":  5029,
+                       "name":  "LoadPort_ReadyToUnloadToTransferBlocked",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001
+                                     ],
+                       "description":  "Loadport Transfer State is changed to TRANSFERBLOCKED."
+                   },
+                   {
+                       "ceid":  5030,
+                       "name":  "LoadPort_TransferBlockedToReadyToLoad",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002,
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Transfer State is changed to READYTOLOAD."
+                   },
+                   {
+                       "ceid":  5031,
+                       "name":  "LoadPort_TransferBlockedToReadyToUnload",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002,
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Transfer State is changed to READYTOUNLOAD."
+                   },
+                   {
+                       "ceid":  5032,
+                       "name":  "LoadPort_TransferBlockedToTransferReady",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001
+                                     ],
+                       "description":  "Loadport Transfer State is changed to TRANSFERREADY."
+                   },
+                   {
+                       "ceid":  5033,
+                       "name":  "LoadPort_NoStateToManual",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001
+                                     ],
+                       "description":  "Loadport Access Mode is changed to MANUAL."
+                   },
+                   {
+                       "ceid":  5034,
+                       "name":  "LoadPort_NoStateToAuto",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001
+                                     ],
+                       "description":  "Loadport Access Mode is changed to AUTO."
+                   },
+                   {
+                       "ceid":  5035,
+                       "name":  "LoadPort_ManualToAuto",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         11001
+                                     ],
+                       "description":  "Loadport Access Mode is changed to AUTO."
+                   },
+                   {
+                       "ceid":  5036,
+                       "name":  "LoadPort_AutoToManual",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         11001
+                                     ],
+                       "description":  "Loadport Access Mode is changed to MANUAL."
+                   },
+                   {
+                       "ceid":  5037,
+                       "name":  "LoadPortCarrier_NotAssociatedToAssociated",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Carrier Association State is changed to ASSOCIATED."
+                   },
+                   {
+                       "ceid":  5038,
+                       "name":  "LoadPortCarrier_AssociatedToNotAssociated",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001
+                                     ],
+                       "description":  "Loadport Carrier Association State is changed to NOTASSOCIATED."
+                   },
+                   {
+                       "ceid":  5039,
+                       "name":  "LoadPortCarrier_AssociatedToAssociated",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Carrier Association State is changed to ASSOCIATED."
+                   },
+                   {
+                       "ceid":  5040,
+                       "name":  "LoadPort_NotReservedToReserved",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Reservation State is changed to RESERVED."
+                   },
+                   {
+                       "ceid":  5041,
+                       "name":  "LoadPort_ReservedToNotReserved",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         11001,
+                                         11002
+                                     ],
+                       "description":  "Loadport Reservation State is changed to NOTRESERVED."
+                   },
+                   {
+                       "ceid":  6001,
+                       "name":  "STS_Transport_AtSourceToAtWork",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Transport State is changed to ATWORK."
+                   },
+                   {
+                       "ceid":  6002,
+                       "name":  "STS_Transport_AtWorkToAtSource",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Transport State is changed to ATSOURCE."
+                   },
+                   {
+                       "ceid":  6003,
+                       "name":  "STS_Transport_AtWorkToAtWork",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Transport State is changed to ATWORK."
+                   },
+                   {
+                       "ceid":  6004,
+                       "name":  "STS_Transport_AtWorkToAtDestination",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Transport State is changed to ATDESTINATION."
+                   },
+                   {
+                       "ceid":  6005,
+                       "name":  "STS_Transport_AtDestinationToAtWork",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Transport State is changed to ATWORK."
+                   },
+                   {
+                       "ceid":  6006,
+                       "name":  "STS_Transport_AtDestinationToAtSource",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Transport State is changed to ATSOURCE."
+                   },
+                   {
+                       "ceid":  6007,
+                       "name":  "STS_Processing_NeedProcessingToInProcess",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Processing State is changed to INPROCESS."
+                   },
+                   {
+                       "ceid":  6008,
+                       "name":  "STS_Processing_InProcessToProcessed",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Processing State is changed to PROCESSED."
+                   },
+                   {
+                       "ceid":  6009,
+                       "name":  "STS_Processing_InProcessToRejected",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Processing State is changed to REJECTED."
+                   },
+                   {
+                       "ceid":  6010,
+                       "name":  "STS_Processing_InProcessToStopped",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Processing State is changed to STOPPED."
+                   },
+                   {
+                       "ceid":  6011,
+                       "name":  "STS_Processing_InProcessToAborted",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Processing State is changed to ABORTED."
+                   },
+                   {
+                       "ceid":  6012,
+                       "name":  "STS_Processing_InProcessToLost",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Processing State is changed to LOST."
+                   },
+                   {
+                       "ceid":  6013,
+                       "name":  "STS_Processing_InProcessToSkipped",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Processing State is changed to SKIPPED."
+                   },
+                   {
+                       "ceid":  6014,
+                       "name":  "STS_Processing_InProcessToNeedProcessing",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Processing State is changed to NEEDPROCESSING."
+                   },
+                   {
+                       "ceid":  6015,
+                       "name":  "STS_Processing_NeedProcessingToProcessed",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Processing State is changed to PROCESSED."
+                   },
+                   {
+                       "ceid":  6016,
+                       "name":  "STS_Processing_NeedProcessingToRejected",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Processing State is changed to REJECTED."
+                   },
+                   {
+                       "ceid":  6017,
+                       "name":  "STS_Processing_NeedProcessingToStopped",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Processing State is changed to STOPPED."
+                   },
+                   {
+                       "ceid":  6018,
+                       "name":  "STS_Processing_NeedProcessingToAborted",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Processing State is changed to ABORTED."
+                   },
+                   {
+                       "ceid":  6019,
+                       "name":  "STS_Processing_NeedProcessingToLost",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Processing State is changed to LOST."
+                   },
+                   {
+                       "ceid":  6020,
+                       "name":  "STS_Processing_NeedProcessingToSkipped",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Processing State is changed to SKIPPED."
+                   },
+                   {
+                       "ceid":  6021,
+                       "name":  "STS_Reading_NotConfirmedToConfirmed",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Reading State is changed to CONFIRMED."
+                   },
+                   {
+                       "ceid":  6022,
+                       "name":  "STS_Reading_NotConfirmedToWaitingForHost",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Reading State is changed to WAITINGFORHOST."
+                   },
+                   {
+                       "ceid":  6023,
+                       "name":  "STS_Reading_WaitingForHostToConfirmed",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Reading State is changed to CONFIRMED."
+                   },
+                   {
+                       "ceid":  6024,
+                       "name":  "STS_Reading_WaitingForHostToConfirmationFailed",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Reading State is changed to CONFIRMATIONFAILED."
+                   },
+                   {
+                       "ceid":  6025,
+                       "name":  "STS_SubstLoc_Occupied",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Location State is changed to OCCUPIED."
+                   },
+                   {
+                       "ceid":  6026,
+                       "name":  "STS_SubstLoc_UnOccupied",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Location State is changed to UNOCCUPIED."
+                   },
+                   {
+                       "ceid":  6027,
+                       "name":  "STS_BatchLoc_Occupied",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Batch Location State is changed to OCCUPIED."
+                   },
+                   {
+                       "ceid":  6028,
+                       "name":  "STS_BatchLoc_UnOccupied",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Substrate Batch Location State is changed to UNOCCUPIED."
+                   },
+                   {
+                       "ceid":  7001,
+                       "name":  "CJ_NoStateToQueued",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         19400
+                                     ],
+                       "description":  "Control Job State is changed to QUEUED."
+                   },
+                   {
+                       "ceid":  7002,
+                       "name":  "CJ_QueuedToNoState",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         19400
+                                     ],
+                       "description":  "Control Job State is changed to NOSTATE."
+                   },
+                   {
+                       "ceid":  7003,
+                       "name":  "CJ_QueuedToSelected",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         19400
+                                     ],
+                       "description":  "Control Job State is changed to SELECTED."
+                   },
+                   {
+                       "ceid":  7004,
+                       "name":  "CJ_SelectedToQueued",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         19400
+                                     ],
+                       "description":  "Control Job State is changed to QUEUED."
+                   },
+                   {
+                       "ceid":  7005,
+                       "name":  "CJ_SelectedToExecuting",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         19400
+                                     ],
+                       "description":  "Control Job State is changed to EXECUTING."
+                   },
+                   {
+                       "ceid":  7006,
+                       "name":  "CJ_SelectedToWaitingForStart",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         19400
+                                     ],
+                       "description":  "Control Job State is changed to WAITINGFORSTART."
+                   },
+                   {
+                       "ceid":  7007,
+                       "name":  "CJ_WaitingForStartToExecuting",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         19400
+                                     ],
+                       "description":  "Control Job State is changed to EXECUTING."
+                   },
+                   {
+                       "ceid":  7008,
+                       "name":  "CJ_ExecutingToPaused",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         19400
+                                     ],
+                       "description":  "Control Job State is changed to PAUSED."
+                   },
+                   {
+                       "ceid":  7009,
+                       "name":  "CJ_PausedToExecuting",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         19400
+                                     ],
+                       "description":  "Control Job State is changed to EXECUTING."
+                   },
+                   {
+                       "ceid":  7010,
+                       "name":  "CJ_ExecutingToCompleted",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         19400
+                                     ],
+                       "description":  "Control Job State is changed to COMPLETED."
+                   },
+                   {
+                       "ceid":  7011,
+                       "name":  "CJ_ActiveToStopped",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         19400
+                                     ],
+                       "description":  "Control Job State is changed to STOPPED."
+                   },
+                   {
+                       "ceid":  7012,
+                       "name":  "CJ_ActiveToAborted",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         19400
+                                     ],
+                       "description":  "Control Job State is changed to ABORTED."
+                   },
+                   {
+                       "ceid":  8000,
+                       "name":  "Inspection Start",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8001,
+                       "name":  "Inspection End",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8002,
+                       "name":  "Blow Result",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8003,
+                       "name":  "Blow Start",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8004,
+                       "name":  "Blow End",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8005,
+                       "name":  "Barcode Reading",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8006,
+                       "name":  "Align Start",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8007,
+                       "name":  "Align End",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8008,
+                       "name":  "OHT PIO Start",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8009,
+                       "name":  "OHT PIO END",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8010,
+                       "name":  "LoadPort Docking Start",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8011,
+                       "name":  "LoadPort Docking End",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8012,
+                       "name":  "POD Move To Vision Module",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8013,
+                       "name":  "POD Move To Unload Port",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8014,
+                       "name":  "LoadPort UnDocking Start",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8015,
+                       "name":  "LoadPort UnDocking End",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001,
+                                         1002
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8016,
+                       "name":  "RunReserved",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         1001
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  8300,
+                       "name":  "Result Data",
+                       "enabled":  true,
+                       "reportIds":  [
+                                         19902
+                                     ],
+                       "description":  ""
+                   },
+                   {
+                       "ceid":  5042,
+                       "name":  "Carrier_NoStateToIDNotRead",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Carrier ID Status is changed to IDNOTREAD."
+                   },
+                   {
+                       "ceid":  5045,
+                       "name":  "LoadPort_NoStateToNotReserved",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Loadport Reservation State is changed to NOTRESERVED."
+                   },
+                   {
+                       "ceid":  7013,
+                       "name":  "CJ_CompletedToNoState",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Control Job State is changed to NoState."
+                   },
+                   {
+                       "ceid":  7014,
+                       "name":  "CJ_Deleted",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Control Job State is changed to Deleted."
+                   },
+                   {
+                       "ceid":  10000,
+                       "name":  "AlarmSet",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Alarm set."
+                   },
+                   {
+                       "ceid":  20000,
+                       "name":  "AlarmClear",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Alarm Cleared."
+                   },
+                   {
+                       "ceid":  30000,
+                       "name":  "EventLimit",
+                       "enabled":  true,
+                       "reportIds":  [
+
+                                     ],
+                       "description":  "Event Limit"
+                   }
+               ],
+    "reports":  [
+                    {
+                        "reportId":  1001,
+                        "variableIds":  [
+                                            33
+                                        ]
+                    },
+                    {
+                        "reportId":  1002,
+                        "variableIds":  [
+                                            5006
+                                        ]
+                    },
+                    {
+                        "reportId":  4000,
+                        "variableIds":  [
+                                            4004
+                                        ]
+                    },
+                    {
+                        "reportId":  11001,
+                        "variableIds":  [
+                                            33
+                                        ]
+                    },
+                    {
+                        "reportId":  11002,
+                        "variableIds":  [
+                                            5006
+                                        ]
+                    },
+                    {
+                        "reportId":  12000,
+                        "variableIds":  [
+                                            4014
+                                        ]
+                    },
+                    {
+                        "reportId":  14000,
+                        "variableIds":  [
+                                            4004
+                                        ]
+                    },
+                    {
+                        "reportId":  18700,
+                        "variableIds":  [
+                                            5023
+                                        ]
+                    },
+                    {
+                        "reportId":  19400,
+                        "variableIds":  [
+                                            7004
+                                        ]
+                    },
+                    {
+                        "reportId":  19900,
+                        "variableIds":  [
+                                            8000
+                                        ]
+                    },
+                    {
+                        "reportId":  19901,
+                        "variableIds":  [
+                                            8600,
+                                            8601,
+                                            8602,
+                                            8603,
+                                            8604,
+                                            8500,
+                                            8501,
+                                            8502,
+                                            8503,
+                                            8504,
+                                            8200
+                                        ]
+                    },
+                    {
+                        "reportId":  19902,
+                        "variableIds":  [
+                                            8500,
+                                            8501,
+                                            8502,
+                                            8503,
+                                            8504,
+                                            8600,
+                                            8601,
+                                            8602,
+                                            8603,
+                                            8604,
+                                            9000,
+                                            9001,
+                                            9002,
+                                            9003,
+                                            9004,
+                                            9200,
+                                            9201,
+                                            9202,
+                                            9203,
+                                            9204,
+                                            9300,
+                                            9301,
+                                            9302,
+                                            9303,
+                                            9304
+                                        ]
+                    }
+                ],
+    "variables":  [
+                      {
+                          "vid":  1,
+                          "name":  "Clock",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2,
+                          "name":  "ALCD",
+                          "format":  "Binary",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  3,
+                          "name":  "AlarmSet",
+                          "format":  "List",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  4,
+                          "name":  "ControlState",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5,
+                          "name":  "EventsEnabled",
+                          "format":  "List",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  6,
+                          "name":  "ProcessState",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  7,
+                          "name":  "PreviousProcessState",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  8,
+                          "name":  "AlarmsEnabled",
+                          "format":  "List",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  11,
+                          "name":  "SpoolCountActual",
+                          "format":  "U2",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  12,
+                          "name":  "SpoolCountTotal",
+                          "format":  "U2",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  13,
+                          "name":  "SpoolFullTime",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  14,
+                          "name":  "MDLN",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  15,
+                          "name":  "SOFTREV",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  16,
+                          "name":  "SpoolStartTime",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  17,
+                          "name":  "SpoolStatus",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  18,
+                          "name":  "SpoolFull",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  24,
+                          "name":  "AlarmID",
+                          "format":  "U2",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  25,
+                          "name":  "ChangedECID",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  26,
+                          "name":  "EventLimit",
+                          "format":  "U2",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  27,
+                          "name":  "LimitVariable",
+                          "format":  "U2",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  28,
+                          "name":  "OperatorCommand",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  29,
+                          "name":  "PPChangeName",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  30,
+                          "name":  "PPChangeStatus",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  31,
+                          "name":  "PPError",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  32,
+                          "name":  "TransitionType",
+                          "format":  "Binary",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  33,
+                          "name":  "PortID",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  34,
+                          "name":  "PreviousControlState",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  35,
+                          "name":  "CommState",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  36,
+                          "name":  "PreviousCommState",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  101,
+                          "name":  "Equipment_Initiated_Connected",
+                          "format":  "Boolean",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  102,
+                          "name":  "EstablishCommunicationsTimeout",
+                          "format":  "U2",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  103,
+                          "name":  "MaxSpoolTransmit",
+                          "format":  "U4",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  104,
+                          "name":  "OverWriteSpool",
+                          "format":  "Boolean",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  105,
+                          "name":  "EnableSpooling",
+                          "format":  "Boolean",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  106,
+                          "name":  "TimeFormat",
+                          "format":  "Boolean",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  109,
+                          "name":  "T3Timeout",
+                          "format":  "U2",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  110,
+                          "name":  "T5Timeout",
+                          "format":  "U2",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  111,
+                          "name":  "T6Timeout",
+                          "format":  "U2",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  112,
+                          "name":  "T7Timeout",
+                          "format":  "U2",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  113,
+                          "name":  "T8Timeout",
+                          "format":  "U2",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  117,
+                          "name":  "InitControlState",
+                          "format":  "U1",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  118,
+                          "name":  "OffLineSubState",
+                          "format":  "U1",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  119,
+                          "name":  "OnLineSubState",
+                          "format":  "U1",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  120,
+                          "name":  "OnLineFailState",
+                          "format":  "U1",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  121,
+                          "name":  "Maker",
+                          "format":  "Ascii",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  123,
+                          "name":  "MaxSpoolMsg",
+                          "format":  "U2",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  124,
+                          "name":  "DeviceID",
+                          "format":  "Ascii",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  125,
+                          "name":  "IPAddress",
+                          "format":  "Ascii",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  126,
+                          "name":  "PortNumber",
+                          "format":  "U2",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  127,
+                          "name":  "ActiveMode",
+                          "format":  "Boolean",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  128,
+                          "name":  "LinkTestInterval",
+                          "format":  "U1",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  129,
+                          "name":  "RetryLimit",
+                          "format":  "U1",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  2000,
+                          "name":  "Temp 1",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2001,
+                          "name":  "Temp 2",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2002,
+                          "name":  "Temp 3",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2003,
+                          "name":  "CDA Value",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2004,
+                          "name":  "CDA2 Value",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2005,
+                          "name":  "N2 Value",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2006,
+                          "name":  "Vac Value",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2007,
+                          "name":  "FFU 1 RPM",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2008,
+                          "name":  "FFU 2 RPM",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2009,
+                          "name":  "FFU 3 RPM",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2010,
+                          "name":  "FFU 4 RPM",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2011,
+                          "name":  "FFU 5 RPM",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2012,
+                          "name":  "FFU 6 RPM",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2013,
+                          "name":  "FFU 1 Pressure",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2014,
+                          "name":  "FFU 2 Pressure",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2015,
+                          "name":  "FFU 3 Pressure",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2016,
+                          "name":  "FFU 4 Pressure",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2017,
+                          "name":  "FFU 5 Pressure",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2018,
+                          "name":  "FFU 6 Pressure",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2019,
+                          "name":  "Pellicle Cleaning Number",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2020,
+                          "name":  "Pellicle Cleaning Speed",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2021,
+                          "name":  "Glass Cleaning Number",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2022,
+                          "name":  "Glass Cleaning Speed",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2023,
+                          "name":  "Pellicle Blow Value",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2024,
+                          "name":  "Glass Blow Value",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2025,
+                          "name":  "Interlock Key Status",
+                          "format":  "Boolean",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2026,
+                          "name":  "Loadport1 Present Sensor",
+                          "format":  "Boolean",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2027,
+                          "name":  "Loadport1 Placed Sensor",
+                          "format":  "Boolean",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2028,
+                          "name":  "Loadport1 Elevator Door Status",
+                          "format":  "Boolean",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2029,
+                          "name":  "Loadport2 Present Sensor",
+                          "format":  "Boolean",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2030,
+                          "name":  "Loadport2 Placed Sensor",
+                          "format":  "Boolean",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2031,
+                          "name":  "Loadport2 Elevator Door Status",
+                          "format":  "Boolean",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2032,
+                          "name":  "Aligner Reticle Exist",
+                          "format":  "Boolean",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2033,
+                          "name":  "Vision Reticle Exist",
+                          "format":  "Boolean",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2034,
+                          "name":  "RTR Reticle Exist",
+                          "format":  "Boolean",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2035,
+                          "name":  "Clean Sol1 On Off",
+                          "format":  "Boolean",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2036,
+                          "name":  "Clean Sol2 On Off",
+                          "format":  "Boolean",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2037,
+                          "name":  "Current Blow Power",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2038,
+                          "name":  "Vision Lens Z Axis",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2039,
+                          "name":  "Vision RADS Level",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2040,
+                          "name":  "Vision Loading Position X",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2041,
+                          "name":  "Vision Loading Position Y",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2042,
+                          "name":  "Vision Reticle Align Position",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2043,
+                          "name":  "Pattern GV Measurement Position 1",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2044,
+                          "name":  "Pattern GV Measurement Position 2",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2045,
+                          "name":  "Vision Pellicle Height Value",
+                          "format":  "I4",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  2046,
+                          "name":  "Inspection End Time",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  4001,
+                          "name":  "PJ_EventName",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  4002,
+                          "name":  "PJ_PauseEvent",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  4003,
+                          "name":  "PJQueueMaxSpace",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  4004,
+                          "name":  "PRJobID",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  4005,
+                          "name":  "PRJobIDList",
+                          "format":  "List",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  4006,
+                          "name":  "PRJobList",
+                          "format":  "List",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  4007,
+                          "name":  "PRJobPreviousState",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  4008,
+                          "name":  "PRJobSpace",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  4009,
+                          "name":  "PRJobState",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  4010,
+                          "name":  "PRMtlNameList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  4011,
+                          "name":  "PRMtlType",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  4012,
+                          "name":  "PRProcessStart",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  4013,
+                          "name":  "PRRecipeMethod",
+                          "format":  "Boolean",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  4014,
+                          "name":  "RecID",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  4015,
+                          "name":  "RecVariableList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5001,
+                          "name":  "AccessMode",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5002,
+                          "name":  "AvailPartitionCapacity",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5003,
+                          "name":  "BufferCapacityList",
+                          "format":  "List",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5004,
+                          "name":  "BufferPartitionInfo",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5005,
+                          "name":  "CarrierAccessingStatus",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5006,
+                          "name":  "CarrierID",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5007,
+                          "name":  "CarrierIDStatus",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5008,
+                          "name":  "CarrierLocationMatrix",
+                          "format":  "List",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5009,
+                          "name":  "CMS_EventName",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5010,
+                          "name":  "LoadPortReservationState",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5011,
+                          "name":  "LoadPortReservationStateList",
+                          "format":  "List",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5012,
+                          "name":  "LocationID",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5013,
+                          "name":  "PartitionCapacity",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5014,
+                          "name":  "PartitionID",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5015,
+                          "name":  "PartitionType",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5016,
+                          "name":  "PortAssociationState",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5017,
+                          "name":  "PortAssociationStateList",
+                          "format":  "List",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5018,
+                          "name":  "PortStateInfo",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5019,
+                          "name":  "PortStateInfoList",
+                          "format":  "List",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5020,
+                          "name":  "PortTransferState",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5021,
+                          "name":  "PortTransferStateList",
+                          "format":  "List",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5022,
+                          "name":  "Reason",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5023,
+                          "name":  "SlotMap",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5024,
+                          "name":  "SlotMapStatus",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5025,
+                          "name":  "UnAllocatedPartitionCapacity",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  5026,
+                          "name":  "BypassReadID",
+                          "format":  "Boolean",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  5201,
+                          "name":  "AccessMode1",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5202,
+                          "name":  "CarrierID1",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5203,
+                          "name":  "LoadPortReservationState1",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5204,
+                          "name":  "LocationID1",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5205,
+                          "name":  "PortAssociationState1",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5206,
+                          "name":  "PortID1",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5207,
+                          "name":  "PortStateInfo1",
+                          "format":  "List",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5208,
+                          "name":  "PortTransferState1",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5209,
+                          "name":  "AccessMode2",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5210,
+                          "name":  "CarrierID2",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5211,
+                          "name":  "LoadPortReservationState2",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5212,
+                          "name":  "LocationID2",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5213,
+                          "name":  "PortAssociationState2",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5214,
+                          "name":  "PortID2",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5215,
+                          "name":  "PortStateInfo2",
+                          "format":  "List",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  5216,
+                          "name":  "PortTransferState2",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  6001,
+                          "name":  "BatchLocID",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6002,
+                          "name":  "BatchLocState",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6003,
+                          "name":  "BatchSubstIDMap",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6004,
+                          "name":  "STS_EventName",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6005,
+                          "name":  "SubstBatchLocID",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6006,
+                          "name":  "SubstDestination",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6007,
+                          "name":  "SubstHistory",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6008,
+                          "name":  "SubstID",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6009,
+                          "name":  "SubstIDStatus",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6010,
+                          "name":  "SubstLocID",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6011,
+                          "name":  "SubstLocState",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6012,
+                          "name":  "SubstLocSubstID",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6013,
+                          "name":  "SubstLotID",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6014,
+                          "name":  "SubstMtrlStatus",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6015,
+                          "name":  "SubstPosInBatch",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6016,
+                          "name":  "SubstProcState",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6017,
+                          "name":  "SubstSource",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6018,
+                          "name":  "SubstState",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6019,
+                          "name":  "SubstSubstLocID",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6020,
+                          "name":  "SubstType",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6021,
+                          "name":  "SubstUsage",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6022,
+                          "name":  "AcquiredID",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6023,
+                          "name":  "AcquiredIDList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6024,
+                          "name":  "SubstIDList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6025,
+                          "name":  "SubstIDStatusList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6026,
+                          "name":  "SubstLotIDList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6027,
+                          "name":  "SubstMtrlStatusList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6028,
+                          "name":  "SubstSourceList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6029,
+                          "name":  "SubstDestinationList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6030,
+                          "name":  "SubstTypeList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6031,
+                          "name":  "SubstUsageList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6032,
+                          "name":  "SubstStateList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6033,
+                          "name":  "SubstProcStateList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6034,
+                          "name":  "SubstHistoryList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6035,
+                          "name":  "SubstBatchLocIDList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6036,
+                          "name":  "SubstPosInBatchList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6037,
+                          "name":  "SubstSubstLocIDList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  6038,
+                          "name":  "SubstrateReaderEnabled",
+                          "format":  "Boolean",
+                          "classification":  "ECV"
+                      },
+                      {
+                          "vid":  6201,
+                          "name":  "SubstLocID1",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  6202,
+                          "name":  "SubstLocState1",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  6203,
+                          "name":  "SubstLocSubstID1",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  6204,
+                          "name":  "SubstLocID2",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  6205,
+                          "name":  "SubstLocState2",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  6206,
+                          "name":  "SubstLocSubstID2",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  7001,
+                          "name":  "CarrierInputSpec",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  7002,
+                          "name":  "CJ_EventName",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  7003,
+                          "name":  "CJ_PauseEvent",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  7004,
+                          "name":  "CtrlJobID",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  7005,
+                          "name":  "CtrlJobState",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  7006,
+                          "name":  "CurrentPRJob",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  7007,
+                          "name":  "DataCollectionPlan",
+                          "format":  "Ascii",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  7008,
+                          "name":  "MtrlOutByStatus",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  7009,
+                          "name":  "MtrlOutSpec",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  7010,
+                          "name":  "PRJobStatusList",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  7011,
+                          "name":  "ProcessingCtrlSpec",
+                          "format":  "List",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  7012,
+                          "name":  "ProcessOrderMgmt",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  7013,
+                          "name":  "QueueAvailableSpace",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  7014,
+                          "name":  "QueuedCJobs",
+                          "format":  "List",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  7015,
+                          "name":  "StartMethod",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  8000,
+                          "name":  "BarcodeID",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  8001,
+                          "name":  "Recipe ID",
+                          "format":  "Ascii",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  8100,
+                          "name":  "Location State",
+                          "format":  "U1",
+                          "classification":  "SV"
+                      },
+                      {
+                          "vid":  8200,
+                          "name":  "BLOW_SIDE",
+                          "format":  "U1",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  8500,
+                          "name":  "PELLICLE_TOTAL_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  8501,
+                          "name":  "PELLICLE_A_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  8502,
+                          "name":  "PELLICLE_B_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  8503,
+                          "name":  "PELLICLE_C_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  8504,
+                          "name":  "PELLICLE_D_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  8600,
+                          "name":  "GLASS_TOTAL_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  8601,
+                          "name":  "GLASS_A_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  8602,
+                          "name":  "GLASS_B_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  8603,
+                          "name":  "GLASS_C_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  8604,
+                          "name":  "GLASS_D_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9000,
+                          "name":  "PELLICLEIN_TOTAL_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9001,
+                          "name":  "PELLICLEIN_A_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9002,
+                          "name":  "PELLICLEIN_B_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9003,
+                          "name":  "PELLICLEIN_C_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9004,
+                          "name":  "PELLICLEIN_D_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9200,
+                          "name":  "PATTERN_TOTAL_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9201,
+                          "name":  "PATTERN_A_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9202,
+                          "name":  "PATTERN_B_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9203,
+                          "name":  "PATTERN_C_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9204,
+                          "name":  "PATTERN_D_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9300,
+                          "name":  "FRAME_TOTAL_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9301,
+                          "name":  "FRAME_A_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9302,
+                          "name":  "FRAME_B_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9303,
+                          "name":  "FRAME_C_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      },
+                      {
+                          "vid":  9304,
+                          "name":  "FRAME_D_COUNT",
+                          "format":  "U4",
+                          "classification":  "DVVAL"
+                      }
+                  ],
+    "remoteCommands":  [
+
+                       ],
+    "alarms":  [
+
+               ]
+}
