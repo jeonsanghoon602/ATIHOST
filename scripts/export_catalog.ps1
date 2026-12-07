@@ -36,7 +36,7 @@ $xl.DisplayAlerts = $false
 try {
     $wb = $xl.Workbooks.Open($Source, 0, $true)
 
-    # The workbook repeats some CEIDs (e.g. 4021, 4022) with the same name. Rows with an identical name are merged
+    # The workbook may repeat a CEID with the same name. Rows with an identical name are merged
     # (union of RPTIDs) and reported; a repeated CEID with a different name stops the export.
     $eventMap = [ordered]@{}
     foreach ($r in @(Read-Sheet $wb "Collection Event")) {
@@ -68,7 +68,7 @@ try {
     }
 
     $alarms = @(Read-Sheet $wb "Alarm" | Where-Object { $_[0] -match "^\d+$" } | ForEach-Object {
-        [ordered]@{ alid = [uint32]$_[0]; text = $_[2] }
+        [ordered]@{ alid = [uint32]$_[0]; category = [int]$_[1]; text = $_[2]; enabled = ($_[3] -eq "1") }
     })
     $wb.Close($false)
 }

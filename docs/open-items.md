@@ -58,12 +58,12 @@
 
 ## 5. HOST-008 반영 현황
 
-출처: `SUN2 micron DQ.xls` → `scripts/export_catalog.ps1` → `HostSimulator.Infrastructure/Catalog/sun2-micron.catalog.json`
+출처: `SUN2 micron DQ.xls` (2026-12-07 변경본) → `scripts/export_catalog.ps1` → `HostSimulator.Infrastructure/Catalog/sun2-micron.catalog.json`
 
 | ID | 상태 | 내용 |
 |----|------|------|
-| OI-005 | 반영 | CEID 141개 (워크북 143행 중 CEID 4021, 4022가 이름이 같은 행으로 중복되어 RPTID를 합쳐 병합) |
-| OI-006 | 반영 | RPTID 12개와 VID 연결 |
-| OI-007 | 반영 | VID 244개와 Data Type (SV/DVVAL/ECV 시트) |
-| OI-008 | **미확정** | Alarm 시트가 비어 있어 ALID 목록 없음. 알 수 없는 ALID는 기록만 한다. |
+| OI-005 | 반영 | CEID 155개 (CEID 100000, 200000, 300000은 이름이 같은 행이 중복되어 병합) |
+| OI-006 | 반영 | RPTID 33개와 VID 연결 |
+| OI-007 | 반영 | VID 383개와 Data Type (SV/DVVAL/ECV 시트) |
+| OI-008 | 반영 | ALID 178개와 Category, Text, Enabled (Alarm 시트) |
 | OI-009 | **미확정** | 워크북에 RCMD/Parameter 정의가 없어 `remoteCommands`가 비어 있다. 사양 확보 후 JSON에 추가한다. |

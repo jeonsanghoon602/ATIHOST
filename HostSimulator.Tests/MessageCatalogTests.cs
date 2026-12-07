@@ -228,7 +228,8 @@ namespace HostSimulator.Tests
         {
             public List<SecsMessageData> Replies { get; } = new List<SecsMessageData>();
             public ProtocolConnectionState State => ProtocolConnectionState.Selected;
-            public event EventHandler<StateChangedEventArgs> StateChanged { add { } remove { } }
+            private EventHandler<StateChangedEventArgs> _stateChanged;
+            public event EventHandler<StateChangedEventArgs> StateChanged { add { _stateChanged += value; } remove { _stateChanged -= value; } }
             public event EventHandler<PrimaryMessageReceivedEventArgs> PrimaryMessageReceived;
             public event EventHandler<SecsMessageData> UnexpectedMessageReceived { add { } remove { } }
             public Task ConnectAsync(ConnectionParameters p, TimeSpan t, System.Threading.CancellationToken c = default) => Task.CompletedTask;
@@ -237,66 +238,124 @@ namespace HostSimulator.Tests
             public Task<MessageSendResult> SendAsync(SecsMessageData m, System.Threading.CancellationToken c = default) => throw new NotSupportedException();
             public Task ReplyAsync(SecsMessageData primary, SecsMessageData reply) { Replies.Add(reply); return Task.CompletedTask; }
             public void Dispose() { }
-            public bool HasSubscriber => PrimaryMessageReceived != null;
+            public void Receive(SecsMessageData m) => PrimaryMessageReceived?.Invoke(this, new PrimaryMessageReceivedEventArgs(m));
+            public void LoseConnection() => _stateChanged?.Invoke(this, new StateChangedEventArgs(
+                ProtocolConnectionState.Selected, ProtocolConnectionState.Disconnected, StateChangeReason.CommunicationError));
         }
+
+        // Dispatcher tests drive a real HsmsConnectionManager so the production receive/reply path is covered.
+        private static async Task<(HsmsConnectionManager Manager, List<ReplyAdapter> Adapters)> Connect(bool autoReconnect = false)
+        {
+            var adapters = new List<ReplyAdapter>();
+            var manager = new HsmsConnectionManager(
+                () => { var a = new ReplyAdapter(); adapters.Add(a); return a; },
+                new DispatchLogger());
+            await manager.StartAsync(new EquipmentProfile("TestEQ", "127.0.0.1", 5000, true, 0, 45, 1, 5, 10, 5, autoReconnect, 1));
+            return (manager, adapters);
+        }
+
+        private static SecsMessageData ValidEvent() =>
+            S6F11(4001, Report(14000, SecsItemData.Ascii("PJ1"), SecsItemData.U1(3)));
 
         [Fact]
         public async Task Dispatcher_AutoReplyEnabled_SendsS6F12WithSameSystemByte()
         {
-            var adapter = new ReplyAdapter();
-            var d = new CatalogMessageDispatcher(adapter, TestCatalog(), new DispatchLogger());
-            await d.HandleAsync(S6F11(4001, Report(14000, SecsItemData.Ascii("PJ1"), SecsItemData.U1(3))));
+            var (manager, adapters) = await Connect();
+            using (manager)
+            using (var d = new CatalogMessageDispatcher(manager, TestCatalog(), new DispatchLogger()))
+            {
+                d.Attach();
+                adapters[0].Receive(ValidEvent());
 
-            var reply = Assert.Single(adapter.Replies);
-            Assert.Equal(6, reply.Stream);
-            Assert.Equal(12, reply.Function);
-            Assert.Equal(7u, reply.SystemByte);
-            Assert.False(reply.WBit);
+                var reply = Assert.Single(adapters[0].Replies);
+                Assert.Equal(6, reply.Stream);
+                Assert.Equal(12, reply.Function);
+                Assert.Equal(7u, reply.SystemByte);
+                Assert.False(reply.WBit);
+            }
+        }
+
+        [Fact]
+        public async Task Dispatcher_KeepsReceivingAfterReconnect()
+        {
+            var (manager, adapters) = await Connect(autoReconnect: true);
+            using (manager)
+            using (var d = new CatalogMessageDispatcher(manager, TestCatalog(), new DispatchLogger()))
+            {
+                d.Attach();
+                adapters[0].Receive(ValidEvent());
+                adapters[0].LoseConnection();
+                for (var i = 0; i < 100 && (adapters.Count < 2 || manager.State != ProtocolConnectionState.Selected); i++)
+                    await Task.Delay(100);
+                Assert.Equal(2, adapters.Count);
+                adapters[1].Receive(ValidEvent());
+
+                Assert.Single(adapters[0].Replies);
+                Assert.Single(adapters[1].Replies);
+            }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Dispatcher_PartiallyInvalidS6F11_IsNotAcknowledged(bool countMismatch)
+        {
+            var (manager, adapters) = await Connect();
+            var log = new DispatchLogger();
+            using (manager)
+            {
+                var report = countMismatch
+                    ? Report(14000, SecsItemData.Ascii("PJ1"))
+                    : Report(14000, SecsItemData.U1(1), SecsItemData.U1(3));
+                await new CatalogMessageDispatcher(manager, TestCatalog(), log).HandleAsync(S6F11(4001, report));
+
+                Assert.Empty(adapters[0].Replies);
+                Assert.Contains(log.Lines, l => l.StartsWith("W "));
+            }
         }
 
         [Fact]
         public async Task Dispatcher_AutoReplyDisabled_SendsNothing()
         {
-            var adapter = new ReplyAdapter();
-            var catalog = TestCatalog();
-            catalog.SetAutoReply(6, 11, false);
-            await new CatalogMessageDispatcher(adapter, catalog, new DispatchLogger()).HandleAsync(S6F11(4001));
-            Assert.Empty(adapter.Replies);
+            var (manager, adapters) = await Connect();
+            using (manager)
+            {
+                var catalog = TestCatalog();
+                catalog.SetAutoReply(6, 11, false);
+                await new CatalogMessageDispatcher(manager, catalog, new DispatchLogger()).HandleAsync(S6F11(4001));
+                Assert.Empty(adapters[0].Replies);
+            }
         }
 
-        [Fact]
-        public async Task Dispatcher_UnknownMessage_LoggedNotReplied()
+        [Theory]
+        [InlineData(99, 1, "S99F1")]
+        [InlineData(6, 11, "S6F11")]
+        public async Task Dispatcher_UnknownOrMalformed_LoggedNotReplied(int stream, int function, string expected)
         {
-            var adapter = new ReplyAdapter();
+            var (manager, adapters) = await Connect();
             var log = new DispatchLogger();
-            await new CatalogMessageDispatcher(adapter, TestCatalog(), log)
-                .HandleAsync(new SecsMessageData(99, 1, true, 3, SecsItemData.Ascii("x")));
+            using (manager)
+            {
+                await new CatalogMessageDispatcher(manager, TestCatalog(), log)
+                    .HandleAsync(new SecsMessageData((byte)stream, (byte)function, true, 3, SecsItemData.Ascii("x")));
 
-            Assert.Empty(adapter.Replies);
-            Assert.Contains(log.Lines, l => l.StartsWith("W ") && l.Contains("S99F1"));
+                Assert.Empty(adapters[0].Replies);
+                Assert.Contains(log.Lines, l => l.StartsWith("W ") && l.Contains(expected));
+            }
         }
 
         [Fact]
-        public async Task Dispatcher_MalformedS6F11_LoggedNotReplied()
+        public async Task Dispatcher_AfterDispose_NoLongerReplies()
         {
-            var adapter = new ReplyAdapter();
-            var log = new DispatchLogger();
-            await new CatalogMessageDispatcher(adapter, TestCatalog(), log)
-                .HandleAsync(new SecsMessageData(6, 11, true, 3, SecsItemData.Ascii("x")));
-
-            Assert.Empty(adapter.Replies);
-            Assert.Contains(log.Lines, l => l.StartsWith("W ") && l.Contains("S6F11"));
-        }
-
-        [Fact]
-        public void Dispatcher_AttachDispose_TogglesSubscription()
-        {
-            var adapter = new ReplyAdapter();
-            var d = new CatalogMessageDispatcher(adapter, TestCatalog(), new DispatchLogger());
-            d.Attach();
-            Assert.True(adapter.HasSubscriber);
-            d.Dispose();
-            Assert.False(adapter.HasSubscriber);
+            var (manager, adapters) = await Connect();
+            using (manager)
+            {
+                var d = new CatalogMessageDispatcher(manager, TestCatalog(), new DispatchLogger());
+                d.Attach();
+                d.Dispose();
+                adapters[0].Receive(ValidEvent());
+                Assert.Empty(adapters[0].Replies);
+            }
         }
 
         // ---- JSON repository / real spec catalog ----
@@ -311,13 +370,48 @@ namespace HostSimulator.Tests
         {
             var c = new JsonCatalogRepository(SpecCatalogPath()).Load();
 
-            Assert.Equal(141, c.Events.Count);
-            Assert.True(c.TryGetEvent(4004, out var ev));
-            Assert.Equal("PJ_SettingUpToProcessing", ev.Name);
-            Assert.Equal(new ushort[] { 4000, 1001, 1002, 14000 }, ev.ReportIds);
-            Assert.True(c.TryGetReport(1001, out var rpt));
-            Assert.Equal(new uint[] { 33 }, rpt.VariableIds);
-            Assert.True(c.TryGetVariable(33, out _));
+            Assert.Equal(155, c.Events.Count);
+            Assert.Equal(33, c.Reports.Count);
+            Assert.Equal(383, c.Variables.Count);
+            Assert.True(c.TryGetEvent(11401, out var ev));
+            Assert.Equal("ProcessState", ev.Name);
+            Assert.Equal(new ushort[] { 11401 }, ev.ReportIds);
+            Assert.True(c.TryGetReport(11401, out var rpt));
+            Assert.Equal(new uint[] { 6, 7 }, rpt.VariableIds);
+        }
+
+        [Fact]
+        public void SpecCatalog_EveryEventReportLinkIsDefined()
+        {
+            var c = new JsonCatalogRepository(SpecCatalogPath()).Load();
+            Assert.All(c.Events.SelectMany(ev => ev.ReportIds), id => Assert.True(c.TryGetReport(id, out _), "RPTID " + id));
+        }
+
+        [Fact]
+        public void SpecCatalog_Alarms_AreLoadedAndResolveFromS5F1()
+        {
+            var c = new JsonCatalogRepository(SpecCatalogPath()).Load();
+
+            Assert.Equal(178, c.Alarms.Count);
+            Assert.True(c.TryGetAlarm(100, out var alarm));
+            Assert.Equal("Too Small Avail Memory", alarm.Text);
+            Assert.Equal(6, alarm.Category);
+            Assert.True(alarm.Enabled);
+
+            var msg = new SecsMessageData(5, 1, true, 1, SecsItemData.CreateList(
+                SecsItemData.Binary(new byte[] { 0x86 }), SecsItemData.U2(100), SecsItemData.Ascii(alarm.Text)));
+            Assert.True(new MessageInterpreter(c).ParseAlarmReport(msg).Value.IsKnownAlarm);
+        }
+
+        [Fact]
+        public void SpecCatalog_S6F11_InterpretsAndRejectsWrongFormat()
+        {
+            var interpreter = new MessageInterpreter(new JsonCatalogRepository(SpecCatalogPath()).Load());
+
+            var ok = interpreter.ParseEventReport(S6F11(11401, Report(11401, SecsItemData.U1(1), SecsItemData.U1(0))));
+            Assert.True(ok.IsValid, string.Join("; ", ok.Errors));
+            Assert.False(interpreter.ParseEventReport(
+                S6F11(11401, Report(11401, SecsItemData.Ascii("1"), SecsItemData.U1(0)))).IsValid);
         }
 
         [Fact]

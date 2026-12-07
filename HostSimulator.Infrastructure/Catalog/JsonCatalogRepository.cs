@@ -51,7 +51,7 @@ namespace HostSimulator.Infrastructure.Catalog
                         c.Name,
                         (c.Parameters ?? new List<ParameterDto>()).Select(p => new RemoteCommandParameterDefinition(
                             p.Name, ParseFormat(p.Format, "RCMD " + c.Name), p.Required)))),
-                    (dto.Alarms ?? new List<AlarmDto>()).Select(a => new AlarmDefinition(a.Alid, a.Text)),
+                    (dto.Alarms ?? new List<AlarmDto>()).Select(a => new AlarmDefinition(a.Alid, a.Text, a.Category, a.Enabled)),
                     dto.AutoReply);
             }
             catch (ArgumentException ex)
@@ -124,6 +124,8 @@ namespace HostSimulator.Infrastructure.Catalog
         private sealed class AlarmDto
         {
             public uint Alid { get; set; }
+            public byte Category { get; set; }
+            public bool Enabled { get; set; }
             public string Text { get; set; }
         }
     }

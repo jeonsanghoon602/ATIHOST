@@ -7,20 +7,21 @@ namespace HostSimulator.Application
     /// <summary>
     /// Interprets equipment-initiated primaries (S5F1, S6F11) with the catalog and replies
     /// only when auto reply is enabled for that message. Unknown messages are logged, never replied.
+    /// Subscribes to the connection manager, which outlives the adapters it replaces on reconnect.
     /// </summary>
     public sealed class CatalogMessageDispatcher : IDisposable
     {
         private const byte AckAccepted = 0;
 
-        private readonly IProtocolAdapter _adapter;
+        private readonly IHsmsConnectionManager _connection;
         private readonly EquipmentMessageCatalog _catalog;
         private readonly MessageInterpreter _interpreter;
         private readonly ILogger _logger;
         private bool _attached;
 
-        public CatalogMessageDispatcher(IProtocolAdapter adapter, EquipmentMessageCatalog catalog, ILogger logger)
+        public CatalogMessageDispatcher(IHsmsConnectionManager connection, EquipmentMessageCatalog catalog, ILogger logger)
         {
-            _adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
+            _connection = connection ?? throw new ArgumentNullException(nameof(connection));
             _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _interpreter = new MessageInterpreter(catalog);
@@ -29,14 +30,14 @@ namespace HostSimulator.Application
         public void Attach()
         {
             if (_attached) return;
-            _adapter.PrimaryMessageReceived += OnPrimary;
+            _connection.PrimaryMessageReceived += OnPrimary;
             _attached = true;
         }
 
         public void Dispose()
         {
             if (!_attached) return;
-            _adapter.PrimaryMessageReceived -= OnPrimary;
+            _connection.PrimaryMessageReceived -= OnPrimary;
             _attached = false;
         }
 
@@ -64,8 +65,8 @@ namespace HostSimulator.Application
                     _logger.Info(DescribeEvent(result.Value));
                 else
                     _logger.Warn($"Invalid S6F11: {string.Join("; ", result.Errors)}");
-                // A structurally unreadable primary is not acknowledged, to avoid inventing recovery behavior.
-                if (result.Value == null) return;
+                // An invalid primary is never acknowledged as accepted; no error reply policy is specified yet.
+                if (!result.IsValid) return;
                 ackFunction = 12;
             }
             else if (primary.Stream == 5 && primary.Function == 1)
@@ -75,7 +76,7 @@ namespace HostSimulator.Application
                     _logger.Info($"Alarm {(result.Value.IsSet ? "SET" : "CLEARED")} ALID={result.Value.Alid} known={result.Value.IsKnownAlarm} text='{result.Value.Text}'");
                 else
                     _logger.Warn($"Invalid S5F1: {string.Join("; ", result.Errors)}");
-                if (result.Value == null) return;
+                if (!result.IsValid) return;
                 ackFunction = 2;
             }
             else
@@ -94,7 +95,7 @@ namespace HostSimulator.Application
             var reply = new SecsMessageData(
                 primary.Stream, ackFunction, false, primary.SystemByte,
                 SecsItemData.Binary(new[] { AckAccepted }));
-            await _adapter.ReplyAsync(primary, reply).ConfigureAwait(false);
+            await _connection.ReplyAsync(primary, reply).ConfigureAwait(false);
         }
 
         private static string DescribeEvent(EventReport report)

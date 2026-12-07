@@ -87,10 +87,16 @@ namespace HostSimulator.Domain
         public uint Alid { get; }
         public string Text { get; }
 
-        public AlarmDefinition(uint alid, string text)
+        /// <summary>Alarm category code (ALCD bits 7-1).</summary>
+        public byte Category { get; }
+        public bool Enabled { get; }
+
+        public AlarmDefinition(uint alid, string text, byte category = 0, bool enabled = true)
         {
             Alid = alid;
             Text = text ?? string.Empty;
+            Category = category;
+            Enabled = enabled;
         }
     }
 
