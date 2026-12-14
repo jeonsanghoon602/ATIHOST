@@ -5,7 +5,7 @@ using HostSimulator.Domain;
 
 namespace HostSimulator.Application
 {
-    public sealed class HsmsConnectionManager : IHsmsConnectionManager, ICommandGateRegistration
+    public sealed class HsmsConnectionManager : IHsmsConnectionManager, ICommandGateRegistration, IStopNotification
     {
         private readonly Func<IProtocolAdapter> _adapterFactory;
         private readonly ILogger _logger;
@@ -32,6 +32,13 @@ namespace HostSimulator.Application
         public event EventHandler<StateChangedEventArgs> StateChanged;
         public event EventHandler<PrimaryMessageReceivedEventArgs> PrimaryMessageReceived;
         public event EventHandler<SecsMessageData> UnexpectedMessageReceived;
+        private event EventHandler Stopped;
+
+        event EventHandler IStopNotification.Stopped
+        {
+            add { Stopped += value; }
+            remove { Stopped -= value; }
+        }
 
         public HsmsConnectionManager(Func<IProtocolAdapter> adapterFactory, ILogger logger)
         {
@@ -109,6 +116,7 @@ namespace HostSimulator.Application
             await CleanupAdapterAsync().ConfigureAwait(false);
 
             SetState(ProtocolConnectionState.Disconnected, StateChangeReason.UserRequest);
+            Stopped?.Invoke(this, EventArgs.Empty);
             _logger.Info("HSMS connection stopped.");
         }
 

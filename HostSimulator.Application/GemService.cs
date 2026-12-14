@@ -15,6 +15,9 @@ namespace HostSimulator.Application
         private readonly object _generationLock = new object();
         private long _connectionGeneration;
         private bool _disposed;
+        // Set once Online is reached; cleared by Offline or a user stop. Drives recovery after reconnect.
+        private volatile bool _restoreOnline;
+        private long _recoveryGeneration = -1;
 
         public GemCommunicationState GemState => _stateMachine.CurrentState;
 
@@ -28,7 +31,10 @@ namespace HostSimulator.Application
 
             _stateMachine.StateChanged += OnGemStateMachineChanged;
             _connectionManager.StateChanged += OnConnectionStateChanged;
+            _connectionManager.PrimaryMessageReceived += OnPrimaryMessageReceived;
             (_connectionManager as ICommandGateRegistration)?.RegisterCommandGate(_stateMachine.IsCommandAllowed);
+            if (_connectionManager is IStopNotification stop)
+                stop.Stopped += OnConnectionStopped;
         }
 
         public async Task<bool> EstablishCommunicationAsync(CancellationToken cancellationToken = default)
@@ -249,15 +255,84 @@ namespace HostSimulator.Application
 
             (_connectionManager as ICommandGateRegistration)?.RegisterCommandGate(null);
             _connectionManager.StateChanged -= OnConnectionStateChanged;
+            _connectionManager.PrimaryMessageReceived -= OnPrimaryMessageReceived;
+            if (_connectionManager is IStopNotification stop)
+                stop.Stopped -= OnConnectionStopped;
             _stateMachine.StateChanged -= OnGemStateMachineChanged;
+        }
+
+        private void OnConnectionStopped(object sender, EventArgs e)
+        {
+            _restoreOnline = false;
+        }
+
+        /// <summary>Answers equipment-initiated S1F1 and S1F13; other primaries belong to other handlers.</summary>
+        private async void OnPrimaryMessageReceived(object sender, PrimaryMessageReceivedEventArgs e)
+        {
+            var primary = e.Message;
+            if (primary.Stream != 1 || (primary.Function != 1 && primary.Function != 13) || !primary.WBit)
+                return;
+
+            var name = $"S1F{primary.Function}";
+            try
+            {
+                var generation = GetGeneration();
+
+                // A host sends a zero-length list in place of MDLN/SOFTREV (SEMI E5).
+                var body = primary.Function == 1
+                    ? SecsItemData.CreateList()
+                    : SecsItemData.CreateList(SecsItemData.Binary(new byte[] { 0 }), SecsItemData.CreateList());
+                var reply = new SecsMessageData(
+                    1, (byte)(primary.Function + 1), false, primary.SystemByte, body);
+                await _connectionManager.ReplyAsync(primary, reply).ConfigureAwait(false);
+
+                if (primary.Function == 13 && !VerifyConnectionAndTransition(
+                        generation, GemCommunicationState.CommunicationEstablished, "Equipment S1F13 accepted"))
+                    _logger.Warn("S1F14 was sent but the connection changed before GEM state could be updated.");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error($"Reply to equipment {name} failed: {ex.Message}");
+            }
+        }
+
+        private async Task RecoverOnlineAsync(long generation)
+        {
+            try
+            {
+                _logger.Info("Recovering GEM Online after reconnect...");
+                if (!await EstablishCommunicationAsync().ConfigureAwait(false))
+                {
+                    _logger.Error("GEM recovery failed at Establish Communication (S1F13/S1F14); Online not requested.");
+                    return;
+                }
+                if (generation != GetGeneration())
+                {
+                    _logger.Warn("GEM recovery abandoned: the connection changed.");
+                    return;
+                }
+                if (!await RequestOnlineAsync().ConfigureAwait(false))
+                    _logger.Error("GEM recovery failed at Request Online (S1F17/S1F18).");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error($"GEM recovery failed: {ex.Message}");
+            }
         }
 
         private void OnConnectionStateChanged(object sender, StateChangedEventArgs e)
         {
-            if (e.NewState == ProtocolConnectionState.Selected
-                && _stateMachine.CurrentState == GemCommunicationState.Disabled)
+            if (e.NewState == ProtocolConnectionState.Selected)
             {
-                _stateMachine.TryTransition(GemCommunicationState.NotCommunicating, "HSMS Selected");
+                if (_stateMachine.CurrentState == GemCommunicationState.Disabled)
+                    _stateMachine.TryTransition(GemCommunicationState.NotCommunicating, "HSMS Selected");
+
+                var generation = GetGeneration();
+                if (_restoreOnline && Interlocked.Exchange(ref _recoveryGeneration, generation) != generation)
+                {
+                    // Off the adapter's callback thread: the reply needs its receive path to keep running.
+                    Task.Run(() => RecoverOnlineAsync(generation));
+                }
             }
             else if (e.NewState == ProtocolConnectionState.Disconnected
                      || e.NewState == ProtocolConnectionState.Disconnecting)
@@ -269,6 +344,11 @@ namespace HostSimulator.Application
 
         private void OnGemStateMachineChanged(object sender, GemStateChangedEventArgs e)
         {
+            if (e.NewState == GemCommunicationState.Online)
+                _restoreOnline = true;
+            else if (e.NewState == GemCommunicationState.Offline)
+                _restoreOnline = false;
+
             GemStateChanged?.Invoke(this, e);
         }
 
@@ -297,6 +377,22 @@ namespace HostSimulator.Application
 
                 if (_connectionGeneration != expectedGeneration)
                     return false;
+
+                // Crossing transactions can reach the same goal twice; never move the state backwards.
+                var current = _stateMachine.CurrentState;
+                if (target == GemCommunicationState.CommunicationEstablished)
+                {
+                    if (current == GemCommunicationState.CommunicationEstablished
+                        || current == GemCommunicationState.Online
+                        || current == GemCommunicationState.Offline)
+                        return true;
+                    if (current == GemCommunicationState.Disabled)
+                        _stateMachine.TryTransition(GemCommunicationState.NotCommunicating, "HSMS Selected");
+                }
+                else if (current == target)
+                {
+                    return true;
+                }
 
                 return _stateMachine.TryTransition(target, reason);
             }

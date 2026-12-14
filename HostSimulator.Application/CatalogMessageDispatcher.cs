@@ -57,6 +57,10 @@ namespace HostSimulator.Application
         {
             if (primary == null) throw new ArgumentNullException(nameof(primary));
 
+            // Equipment-initiated S1F1/S1F13 are answered by GemService; replying here would duplicate them.
+            if (primary.Stream == 1 && (primary.Function == 1 || primary.Function == 13))
+                return;
+
             byte ackFunction;
             if (primary.Stream == 6 && primary.Function == 11)
             {

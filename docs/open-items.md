@@ -68,5 +68,6 @@
 | OI-008 | 반영 | ALID 178개와 Category, Text, Enabled (Alarm 시트) |
 | OI-009 | **미확정** | 워크북에 RCMD/Parameter 정의가 없어 `remoteCommands`가 비어 있다. 사양 확보 후 JSON에 추가한다. |
 | OI-016 | **미확정** | Host의 동적 Report 연결(S2F33/S2F35) 사용 여부. 현재는 카탈로그 기본 연결에 없는 RPTID가 오면 S6F11을 오류로 보고 응답하지 않는다. |
+| OI-017 | **확인 필요** | 장비 주도 S1F13/S1F1에 대한 Host 응답 본문. 워크북에 메시지 구조 정의가 없어 SEMI E5 관례(S1F2 = L:0, S1F14 = L:2 {COMMACK=0, L:0})를 적용했다. Host가 거절(COMMACK=1)해야 하는 조건도 미정. |
 
 시뮬레이터 확인: `HostSimulator.Poc catalog 127.0.0.1 6000 active 1` (루프백 주소만 허용)
