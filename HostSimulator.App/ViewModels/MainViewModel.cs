@@ -22,7 +22,11 @@ namespace HostSimulator.App.ViewModels
             Scenario = new ScenarioViewModel(
                 services.ScenarioRunner, services.Connection, services.ResultWriter, Session, services.ScenariosDirectory);
             EventLog = new EventLogViewModel(services.ObservableLogger, dispatcher, services.EventLogMaxRows);
+            AppVersionText = services.AppVersionText;
         }
+
+        /// <summary>Executable version and bitness shown in the top bar (HOST-011).</summary>
+        public string AppVersionText { get; }
 
         public SessionContext Session { get; }
         public ProfilesViewModel Profiles { get; }

@@ -50,6 +50,10 @@
                     </Border>
                 </StackPanel>
 
+                <!-- 실행 파일 버전 표시 (HOST-011) -->
+                <TextBlock Grid.Row="0" Text="{Binding AppVersionText}" Foreground="#888"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+
                 <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,0">
                     <Button Content="Connect" Command="{Binding Connection.ConnectCommand}" />
                     <Button Content="Disconnect" Command="{Binding Connection.DisconnectCommand}" />

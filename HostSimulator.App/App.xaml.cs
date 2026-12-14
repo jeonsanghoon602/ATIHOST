@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Threading;
 using HostSimulator.App.Composition;
 using HostSimulator.App.ViewModels;
+using HostSimulator.Infrastructure.Runtime;
 
 namespace HostSimulator.App
 {
@@ -22,7 +23,8 @@ namespace HostSimulator.App
             try
             {
                 _services = new AppServices();
-                _services.Logger.Info("Application started");
+                _services.Logger.Info("Application started " + RuntimeEnvironment.DescribeForDisplay());
+                WarnIfRuntimeMissing();
             }
             catch (Exception ex)
             {
@@ -64,6 +66,25 @@ namespace HostSimulator.App
             }
 
             base.OnExit(e);
+        }
+
+        /// <summary>
+        /// Logs and warns (without blocking startup) when the machine-wide .NET Framework 4.7.2 runtime is
+        /// not detected, so a deployment onto an unprepared PC is visible to the operator (HOST-011).
+        /// </summary>
+        private void WarnIfRuntimeMissing()
+        {
+            if (RuntimeEnvironment.IsNet472OrLaterInstalled())
+                return;
+
+            var release = RuntimeEnvironment.GetInstalledNetFrameworkRelease();
+            var detected = release.HasValue ? release.Value.ToString() : "없음";
+            _services.Logger.Warn($".NET Framework 4.7.2 이상이 감지되지 않았습니다 (release={detected}).");
+            MessageBox.Show(
+                ".NET Framework 4.7.2 이상이 설치되어 있지 않은 것으로 보입니다.\n" +
+                "현재 PC에서 통신이 불안정할 수 있습니다. 설치 후 다시 실행하는 것을 권장합니다.\n" +
+                "(감지된 .NET Framework release 값: " + detected + ")",
+                "Host Simulator", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

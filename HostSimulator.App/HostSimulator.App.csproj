@@ -7,6 +7,14 @@
     <UseWPF>true</UseWPF>
     <RootNamespace>HostSimulator.App</RootNamespace>
     <AssemblyName>HostSimulator.App</AssemblyName>
+    <!--
+      Release version shown in the title bar and startup log (HOST-011: 실행 파일 버전 표시).
+      Bump these for each deployed build so a field PC's binary can be identified.
+    -->
+    <Product>ATIHOST Host Simulator</Product>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\HostSimulator.Application\HostSimulator.Application.csproj" />
