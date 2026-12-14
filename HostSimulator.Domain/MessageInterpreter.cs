@@ -138,10 +138,10 @@ namespace HostSimulator.Domain
             if (root == null || root.Format != SecsDataFormat.List || root.Children.Count != 3)
                 return new ParseResult<EventReport>(null, new[] { "S6F11 must be L:3 {DATAID, CEID, L:a reports}." });
 
-            if (!TryUnsigned(root.Children[0], out var dataId))
-                errors.Add("S6F11 DATAID must be a single unsigned integer.");
-            if (!TryUnsigned(root.Children[1], out var ceid))
-                errors.Add("S6F11 CEID must be a single unsigned integer.");
+            if (!TryUnsigned(root.Children[0], SecsDataFormat.U2, out var dataId))
+                errors.Add("S6F11 DATAID must be a single U2.");
+            if (!TryUnsigned(root.Children[1], SecsDataFormat.U4, out var ceid))
+                errors.Add("S6F11 CEID must be a single U4.");
             var list = root.Children[2];
             if (list.Format != SecsDataFormat.List)
                 errors.Add("S6F11 report list must be a List.");
@@ -153,12 +153,16 @@ namespace HostSimulator.Domain
             foreach (var rpt in list.Children)
             {
                 if (rpt.Format != SecsDataFormat.List || rpt.Children.Count != 2
-                    || !TryUnsigned(rpt.Children[0], out var rptId) || rptId > ushort.MaxValue
+                    || !TryUnsigned(rpt.Children[0], SecsDataFormat.U2, out var rptId)
                     || rpt.Children[1].Format != SecsDataFormat.List)
                 {
-                    errors.Add("S6F11 report must be L:2 {RPTID, L:b values}.");
+                    errors.Add("S6F11 report must be L:2 {RPTID (U2), L:b values}.");
                     continue;
                 }
+
+                // Only the catalog's default links are accepted; host-defined links (S2F33/S2F35) are not tracked.
+                if (known && !eventDef.ReportIds.Contains((ushort)rptId))
+                    errors.Add($"RPTID {rptId} is not linked to CEID {ceid}.");
 
                 var values = rpt.Children[1].Children.ToList();
                 var names = new List<string>();
@@ -201,8 +205,8 @@ namespace HostSimulator.Domain
             var alcd = root.Children[0];
             if (alcd.Format != SecsDataFormat.Binary || !(alcd.Value is byte[] b) || b.Length != 1)
                 errors.Add("S5F1 ALCD must be a single byte.");
-            if (!TryUnsigned(root.Children[1], out var alid))
-                errors.Add("S5F1 ALID must be a single unsigned integer.");
+            if (!TryUnsigned(root.Children[1], SecsDataFormat.U2, out var alid))
+                errors.Add("S5F1 ALID must be a single U2.");
             if (root.Children[2].Format != SecsDataFormat.Ascii)
                 errors.Add("S5F1 ALTX must be ASCII.");
             if (errors.Count > 0)
@@ -293,13 +297,12 @@ namespace HostSimulator.Domain
             return item != null && item.Format == expected;
         }
 
-        private static bool TryUnsigned(SecsItemData item, out ulong value)
+        private static bool TryUnsigned(SecsItemData item, SecsDataFormat expected, out ulong value)
         {
             value = 0;
-            if (item == null || item.Children != null) return false;
+            if (item == null || item.Format != expected) return false;
             switch (item.Value)
             {
-                case byte[] b when item.Format == SecsDataFormat.U1 && b.Length == 1: value = b[0]; return true;
                 case ushort[] s when s.Length == 1: value = s[0]; return true;
                 case uint[] i when i.Length == 1: value = i[0]; return true;
                 default: return false;

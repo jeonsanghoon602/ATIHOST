@@ -67,3 +67,6 @@
 | OI-007 | 반영 | VID 383개와 Data Type (SV/DVVAL/ECV 시트) |
 | OI-008 | 반영 | ALID 178개와 Category, Text, Enabled (Alarm 시트) |
 | OI-009 | **미확정** | 워크북에 RCMD/Parameter 정의가 없어 `remoteCommands`가 비어 있다. 사양 확보 후 JSON에 추가한다. |
+| OI-016 | **미확정** | Host의 동적 Report 연결(S2F33/S2F35) 사용 여부. 현재는 카탈로그 기본 연결에 없는 RPTID가 오면 S6F11을 오류로 보고 응답하지 않는다. |
+
+시뮬레이터 확인: `HostSimulator.Poc catalog 127.0.0.1 6000 active 1` (루프백 주소만 허용)
