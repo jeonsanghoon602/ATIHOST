@@ -38,6 +38,19 @@ namespace HostSimulator.Infrastructure.Logging
         /// <summary>Number of writes dropped because the queue was full.</summary>
         public long Dropped => Interlocked.Read(ref _dropped);
 
+        /// <summary>
+        /// True once <see cref="Dispose"/> has drained every queued write; false if Dispose returned on
+        /// its timeout with writes still queued. Reads true before Dispose and after a clean shutdown.
+        /// </summary>
+        public bool DrainedOnShutdown { get; private set; } = true;
+
+        /// <summary>
+        /// The number of writes still queued when <see cref="Dispose"/> timed out. These are lost if the
+        /// process exits before the background worker drains them, so the shutdown path can surface it to
+        /// the user. 0 after a clean shutdown.
+        /// </summary>
+        public long UnsavedOnShutdown { get; private set; }
+
         /// <summary>Queues a write. Never blocks; drops the write if the queue is full or already closed.</summary>
         public void Post(Action write)
         {
@@ -84,14 +97,19 @@ namespace HostSimulator.Infrastructure.Logging
 
             if (_worker.Join(_shutdownTimeout))
             {
-                // Worker drained and disposed the queue in its finally.
+                // Worker drained every queued write and disposed the queue in its finally.
+                DrainedOnShutdown = true;
+                UnsavedOnShutdown = 0;
                 return;
             }
 
             // A slow write is still running. Leave the queue to the worker (a background thread): once
             // the write finishes it keeps draining the rest and disposes the queue. Dispose returns so
-            // app shutdown is never blocked by a stalled disk. Writes not yet taken are only lost if the
-            // process exits before the worker drains them.
+            // app shutdown is never blocked by a stalled disk. But writes not yet taken are lost if the
+            // process exits before the worker drains them, so record the shortfall for the caller to show.
+            DrainedOnShutdown = false;
+            try { UnsavedOnShutdown = _queue.Count; }
+            catch (ObjectDisposedException) { UnsavedOnShutdown = 0; }
         }
 
         private void DisposeQueueOnce()

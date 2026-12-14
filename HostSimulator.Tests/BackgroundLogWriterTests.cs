@@ -12,7 +12,8 @@ namespace HostSimulator.Tests
         public void Dispose_DrainsAllQueuedWrites()
         {
             int count = 0;
-            using (var writer = new BackgroundLogWriter())
+            BackgroundLogWriter writer;
+            using (writer = new BackgroundLogWriter())
             {
                 for (var i = 0; i < 500; i++)
                     writer.Post(() => Interlocked.Increment(ref count));
@@ -20,6 +21,9 @@ namespace HostSimulator.Tests
             }
 
             Assert.Equal(500, count);
+            // A clean shutdown reports fully drained with nothing unsaved.
+            Assert.True(writer.DrainedOnShutdown);
+            Assert.Equal(0, writer.UnsavedOnShutdown);
         }
 
         [Fact]
@@ -68,6 +72,11 @@ namespace HostSimulator.Tests
 
             // Dispose times out because the first write is still blocked, then returns.
             writer.Dispose();
+
+            // A timed-out shutdown must report that it did not fully drain, with the pending write
+            // counted so the app can surface the loss to the user rather than exit silently.
+            Assert.False(writer.DrainedOnShutdown);
+            Assert.True(writer.UnsavedOnShutdown >= 1, "timed-out shutdown must report the unsaved write(s)");
 
             // Once the slow write is released, the worker must keep draining and run the queued write.
             release.Set();

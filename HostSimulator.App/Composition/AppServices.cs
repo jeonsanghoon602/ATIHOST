@@ -30,6 +30,16 @@ namespace HostSimulator.App.Composition
         public int MonitorMaxRows { get; }
         public int EventLogMaxRows { get; }
 
+        /// <summary>
+        /// After <see cref="Dispose"/>, true if every queued log write was flushed, false if flushing
+        /// timed out with writes still pending (which are lost once the process exits). Reads true
+        /// before Dispose runs.
+        /// </summary>
+        public bool LogWriterDrainedOnExit => _logWriter.DrainedOnShutdown;
+
+        /// <summary>After <see cref="Dispose"/>, the number of log writes left unsaved by a flush timeout.</summary>
+        public long UnsavedLogsOnExit => _logWriter.UnsavedOnShutdown;
+
         private readonly HsmsConnectionManager _connectionManager;
         private readonly GemService _gemService;
         private readonly BackgroundLogWriter _logWriter;
