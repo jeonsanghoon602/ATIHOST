@@ -66,6 +66,8 @@ namespace HostSimulator.Poc
                     Console.WriteLine(failed == null
                         ? "Result: " + result.Status
                         : $"Result: {result.Status} at step {failed.Index} ({failed.Action}): {failed.Detail}");
+                    if (result.CleanupError != null)
+                        Console.WriteLine("Cleanup: " + result.CleanupError);
                     Console.WriteLine("Saved : " + new JsonScenarioResultWriter(resultDirectory).Write(result));
 
                     return result.Status == ScenarioStatus.Passed ? 0

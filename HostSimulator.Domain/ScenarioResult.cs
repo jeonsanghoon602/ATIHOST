@@ -56,14 +56,18 @@ namespace HostSimulator.Domain
         public TimeSpan Duration { get; }
         public IReadOnlyList<StepResult> Steps { get; }
 
-        /// <summary>The step that ended the run, or null when it passed.</summary>
+        /// <summary>Why closing the scenario's connection failed, or null. Such a run never passes.</summary>
+        public string CleanupError { get; }
+
+        /// <summary>The step that ended the run; null when it passed or only the cleanup failed.</summary>
         public StepResult FailedStep => Status == ScenarioStatus.Passed
             ? null
             : Steps.FirstOrDefault(s => s.Status != StepStatus.Passed);
 
         public ScenarioResult(string scenarioName, ScenarioStatus status, DateTimeOffset startedAt,
-            DateTimeOffset finishedAt, TimeSpan duration, IEnumerable<StepResult> steps)
+            DateTimeOffset finishedAt, TimeSpan duration, IEnumerable<StepResult> steps, string cleanupError = null)
         {
+            CleanupError = cleanupError;
             ScenarioName = scenarioName;
             Status = status;
             StartedAt = startedAt;

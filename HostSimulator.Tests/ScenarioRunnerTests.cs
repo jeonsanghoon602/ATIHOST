@@ -39,6 +39,10 @@ namespace HostSimulator.Tests
             public bool CommandTimesOut { get; set; }
             public bool ReplyHangs { get; set; }
             public bool Disposed { get; private set; }
+            /// <summary>Runs inside ReplyAsync before it completes, to finish an operation after its deadline.</summary>
+            public Action BeforeReplyCompletes { get; set; }
+            public bool DisposeThrows { get; set; }
+            public bool DisconnectHangs { get; set; }
 
             public Task ConnectAsync(ConnectionParameters p, TimeSpan t, CancellationToken c = default)
             {
@@ -83,13 +87,20 @@ namespace HostSimulator.Tests
             {
                 if (ReplyHangs)
                     return new TaskCompletionSource<bool>().Task;
+                BeforeReplyCompletes?.Invoke();
                 Replies.Enqueue(reply);
                 return Task.CompletedTask;
             }
 
-            public Task DisconnectAsync() => Task.CompletedTask;
+            public Task DisconnectAsync() =>
+                DisconnectHangs ? new TaskCompletionSource<bool>().Task : Task.CompletedTask;
             public Task<bool> LinktestAsync(TimeSpan t, CancellationToken c = default) => Task.FromResult(true);
-            public void Dispose() => Disposed = true;
+            public void Dispose()
+            {
+                Disposed = true;
+                if (DisposeThrows)
+                    throw new IOException("dispose failed");
+            }
         }
 
         private static SecsMessageData Event(uint systemByte, uint ceid) =>
@@ -303,6 +314,125 @@ namespace HostSimulator.Tests
                 Assert.Equal(ScenarioStatus.Failed, result.Status);
                 Assert.Equal(ProtocolConnectionState.Selected, manager.State);
                 Assert.False(adapter.Disposed);
+            }
+        }
+
+        private static ScenarioDefinition UpToReply(ScenarioStep reply) => Scenario(
+            Step(ScenarioAction.Connect), Step(ScenarioAction.EstablishCommunication),
+            Step(ScenarioAction.RequestOnline), SendCommand(), WaitEvent(), reply);
+
+        [Fact]
+        public async Task SuccessAfterTheDeadline_IsTimeout()
+        {
+            var adapter = new FakeAdapter { BeforeReplyCompletes = () => Thread.Sleep(600) };
+
+            var result = await Run(UpToReply(ReplyEvent(Short)), adapter);
+
+            Assert.Equal(ScenarioStatus.Failed, result.Status);
+            AssertStoppedAt(result, 6, StepStatus.Timeout);
+        }
+
+        [Fact]
+        public async Task SuccessAfterCancellation_IsCancelled()
+        {
+            using (var cancellation = new CancellationTokenSource())
+            {
+                var adapter = new FakeAdapter { BeforeReplyCompletes = cancellation.Cancel };
+
+                var result = await Run(UpToReply(ReplyEvent()), adapter, cancellation.Token);
+
+                Assert.Equal(ScenarioStatus.Cancelled, result.Status);
+                AssertStoppedAt(result, 6, StepStatus.Cancelled);
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task DisconnectStep_LeavesTheCallersConnectionOpen(bool triesToConnectFirst)
+        {
+            var adapter = new FakeAdapter();
+            using (var manager = new HsmsConnectionManager(() => adapter, new NullLogger()))
+            using (var gem = new GemService(manager, new NullLogger()))
+            {
+                await manager.StartAsync(Profile());
+                var steps = triesToConnectFirst
+                    ? new[] { Step(ScenarioAction.Connect), Step(ScenarioAction.Disconnect) }
+                    : new[] { Step(ScenarioAction.Disconnect) };
+
+                var result = await new ScenarioRunner(manager, gem, new NullLogger())
+                    .RunAsync(Scenario(steps), Profile());
+
+                Assert.Equal(ScenarioStatus.Failed, result.Status);
+                Assert.Equal(ProtocolConnectionState.Selected, manager.State);
+                Assert.False(adapter.Disposed);
+            }
+        }
+
+        [Fact]
+        public async Task DisconnectStep_WithoutAConnection_Passes()
+        {
+            var result = await Run(Scenario(
+                Step(ScenarioAction.Disconnect), Step(ScenarioAction.Connect),
+                Step(ScenarioAction.Disconnect), Step(ScenarioAction.Disconnect)), new FakeAdapter());
+
+            Assert.Equal(ScenarioStatus.Passed, result.Status);
+        }
+
+        [Theory]
+        [InlineData(true, false, "dispose failed")]
+        [InlineData(false, true, "did not finish")]
+        public async Task FailedCleanup_FailsTheRun(bool disposeThrows, bool disconnectHangs, string reason)
+        {
+            var adapter = new FakeAdapter { DisposeThrows = disposeThrows, DisconnectHangs = disconnectHangs };
+            using (var manager = new HsmsConnectionManager(() => adapter, new NullLogger()))
+            using (var gem = new GemService(manager, new NullLogger()))
+            {
+                var runner = new ScenarioRunner(manager, gem, new NullLogger()) { CleanupTimeout = Short };
+
+                var result = await runner.RunAsync(Scenario(Step(ScenarioAction.Connect)), Profile());
+
+                Assert.Equal(StepStatus.Passed, Assert.Single(result.Steps).Status);
+                Assert.Equal(ScenarioStatus.Failed, result.Status);
+                Assert.Null(result.FailedStep);
+                Assert.Contains(reason, result.CleanupError);
+
+                var directory = Path.Combine(Path.GetTempPath(), "scenario-" + Guid.NewGuid().ToString("N"));
+                try
+                {
+                    var json = JObject.Parse(File.ReadAllText(new JsonScenarioResultWriter(directory).Write(result)));
+                    Assert.Equal("Failed", (string)json["status"]);
+                    Assert.Equal(result.CleanupError, (string)json["failureReason"]);
+                    Assert.Equal(result.CleanupError, (string)json["cleanupError"]);
+                }
+                finally
+                {
+                    if (Directory.Exists(directory))
+                        Directory.Delete(directory, true);
+                }
+            }
+        }
+
+        [Fact]
+        public void ResultFiles_WrittenConcurrently_DoNotCollide()
+        {
+            var now = DateTimeOffset.Now;
+            var result = new ScenarioResult("same", ScenarioStatus.Passed, now, now, TimeSpan.Zero, new StepResult[0]);
+            var directory = Path.Combine(Path.GetTempPath(), "scenario-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var paths = new ConcurrentQueue<string>();
+                Parallel.For(0, 50, new ParallelOptions { MaxDegreeOfParallelism = 8 },
+                    i => paths.Enqueue(new JsonScenarioResultWriter(directory).Write(result)));
+
+                Assert.Equal(50, paths.Distinct().Count());
+                Assert.Equal(50, Directory.GetFiles(directory).Length);
+                Assert.All(paths, p => Assert.Equal("same", (string)JObject.Parse(File.ReadAllText(p))["scenario"]));
+            }
+            finally
+            {
+                if (Directory.Exists(directory))
+                    Directory.Delete(directory, true);
             }
         }
 

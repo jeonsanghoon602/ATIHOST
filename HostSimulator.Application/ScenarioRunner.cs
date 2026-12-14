@@ -15,7 +15,8 @@ namespace HostSimulator.Application
     /// </summary>
     public sealed class ScenarioRunner
     {
-        private static readonly TimeSpan CleanupTimeout = TimeSpan.FromSeconds(10);
+        /// <summary>Bound for closing the scenario's connection after the last step.</summary>
+        internal TimeSpan CleanupTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
         private readonly IHsmsConnectionManager _connection;
         private readonly IGemService _gem;
@@ -75,10 +76,13 @@ namespace HostSimulator.Application
                         status = ScenarioStatus.Failed;
                 }
 
-                await CleanupAsync(run).ConfigureAwait(false);
+                var cleanupError = await CleanupAsync(run).ConfigureAwait(false);
+                if (cleanupError != null && status == ScenarioStatus.Passed)
+                    status = ScenarioStatus.Failed;
                 watch.Stop();
                 _logger.Info($"Scenario '{scenario.Name}' finished: {status}.");
-                return new ScenarioResult(scenario.Name, status, startedAt, DateTimeOffset.Now, watch.Elapsed, steps);
+                return new ScenarioResult(
+                    scenario.Name, status, startedAt, DateTimeOffset.Now, watch.Elapsed, steps, cleanupError);
             }
             finally
             {
@@ -107,12 +111,14 @@ namespace HostSimulator.Application
 
                 // Not every operation observes the token, so the step is bounded from outside as well.
                 var aborted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                Task first;
+                // The deadline is listed first: work that only finishes after it has passed must not win.
                 using (stepCts.Token.Register(() => aborted.TrySetResult(true)))
-                    await Task.WhenAny(work, aborted.Task).ConfigureAwait(false);
+                    first = await Task.WhenAny(aborted.Task, work).ConfigureAwait(false);
 
                 try
                 {
-                    if (!work.IsCompleted)
+                    if (first != work)
                     {
                         Observe(work);
                         stepCts.Token.ThrowIfCancellationRequested();
@@ -167,6 +173,13 @@ namespace HostSimulator.Application
                     return await ConnectAsync(run, token).ConfigureAwait(false);
 
                 case ScenarioAction.Disconnect:
+                    if (!run.OwnsConnection)
+                    {
+                        if (_connection.State != ProtocolConnectionState.Disconnected)
+                            throw new StepFailedException(
+                                "The connection was not opened by this scenario; it is left open.");
+                        return "Already disconnected.";
+                    }
                     await _connection.StopAsync().ConfigureAwait(false);
                     run.OwnsConnection = false;
                     run.Inbox.Clear();
@@ -288,26 +301,31 @@ namespace HostSimulator.Application
             return $"{header} matched {step.Conditions.Count} condition(s).";
         }
 
-        private async Task CleanupAsync(Run run)
+        /// <summary>Closes the scenario's connection and returns why that failed, or null.</summary>
+        private async Task<string> CleanupAsync(Run run)
         {
             if (!run.OwnsConnection)
-                return;
+                return null;
 
+            string error;
             try
             {
                 var stop = _connection.StopAsync();
-                if (await Task.WhenAny(stop, Task.Delay(CleanupTimeout)).ConfigureAwait(false) != stop)
+                if (await Task.WhenAny(stop, Task.Delay(CleanupTimeout)).ConfigureAwait(false) == stop)
                 {
-                    Observe(stop);
-                    _logger.Warn("Scenario cleanup: disconnect did not finish in time.");
-                    return;
+                    await stop.ConfigureAwait(false);
+                    return null;
                 }
-                await stop.ConfigureAwait(false);
+                Observe(stop);
+                error = $"Disconnect after the scenario did not finish within {CleanupTimeout.TotalSeconds:0.###}s.";
             }
             catch (Exception ex)
             {
-                _logger.Warn($"Scenario cleanup failed: {ex.Message}");
+                error = $"Disconnect after the scenario failed: {ex.Message}";
             }
+
+            _logger.Error(error);
+            return error;
         }
 
         private static void Observe(Task task)

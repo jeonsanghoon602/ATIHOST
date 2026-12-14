@@ -33,7 +33,8 @@ namespace HostSimulator.Infrastructure.Scenarios
                 finishedAt = result.FinishedAt.ToString("o", CultureInfo.InvariantCulture),
                 durationMs = (long)result.Duration.TotalMilliseconds,
                 failedStep = failed == null ? null : (int?)failed.Index,
-                failureReason = failed?.Detail,
+                failureReason = failed?.Detail ?? result.CleanupError,
+                cleanupError = result.CleanupError,
                 steps = result.Steps.Select(s => new
                 {
                     index = s.Index,
@@ -51,14 +52,37 @@ namespace HostSimulator.Infrastructure.Scenarios
             var invalid = Path.GetInvalidFileNameChars();
             var safeName = new string(result.ScenarioName.Select(c => invalid.Contains(c) ? '_' : c).Take(80).ToArray());
             var stem = safeName + "-" + result.StartedAt.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
-            var path = Path.GetFullPath(Path.Combine(_directory, stem + ".json"));
-            for (var n = 2; File.Exists(path); n++)
-                path = Path.GetFullPath(Path.Combine(_directory, stem + "-" + n + ".json"));
 
-            var tempPath = path + ".tmp";
-            File.WriteAllText(tempPath, JsonConvert.SerializeObject(document, Formatting.Indented), new UTF8Encoding(false));
-            File.Move(tempPath, path);
-            return path;
+            // Each write has its own temp file, so runs that share a name and start time cannot overwrite each other.
+            var tempPath = Path.GetFullPath(Path.Combine(_directory, Guid.NewGuid().ToString("N") + ".tmp"));
+            try
+            {
+                File.WriteAllText(tempPath, JsonConvert.SerializeObject(document, Formatting.Indented), new UTF8Encoding(false));
+                return MoveToFreeName(tempPath, stem);
+            }
+            finally
+            {
+                if (File.Exists(tempPath))
+                    File.Delete(tempPath);
+            }
+        }
+
+        private string MoveToFreeName(string tempPath, string stem)
+        {
+            for (var n = 1; ; n++)
+            {
+                var path = Path.GetFullPath(Path.Combine(_directory, stem + (n == 1 ? "" : "-" + n) + ".json"));
+                try
+                {
+                    // Move never replaces an existing file, so claiming the name and writing it are one step.
+                    File.Move(tempPath, path);
+                    return path;
+                }
+                catch (IOException) when (File.Exists(path))
+                {
+                    // Taken by an earlier or concurrent run; try the next number.
+                }
+            }
         }
     }
 }
