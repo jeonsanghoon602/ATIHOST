@@ -85,6 +85,29 @@ namespace HostSimulator.Tests
         }
 
         [Fact]
+        public void Dispose_ReportsNotDrained_WhenOnlyWriteInProgressTimesOut()
+        {
+            var started = new ManualResetEventSlim();
+            var release = new ManualResetEventSlim();
+
+            var writer = new BackgroundLogWriter(shutdownTimeout: TimeSpan.FromMilliseconds(200));
+            // A single slow write, with nothing queued behind it: the worker dequeues it, so the queue is
+            // empty while the write is still running.
+            writer.Post(() => { started.Set(); release.Wait(5000); });
+            Assert.True(started.Wait(2000), "write did not start");
+
+            // Dispose times out with an empty queue but an unfinished in-progress write.
+            writer.Dispose();
+
+            // The timeout must be reported, and the in-progress write counted, so the app warns the user
+            // even though the queue was empty.
+            Assert.False(writer.DrainedOnShutdown);
+            Assert.True(writer.UnsavedOnShutdown >= 1, "an in-progress write at timeout must be counted");
+
+            release.Set();
+        }
+
+        [Fact]
         public void Post_DropsWhenFull_WithoutBlocking()
         {
             var release = new ManualResetEventSlim();

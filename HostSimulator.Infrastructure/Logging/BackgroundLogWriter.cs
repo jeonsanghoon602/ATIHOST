@@ -22,6 +22,7 @@ namespace HostSimulator.Infrastructure.Logging
         private readonly Thread _worker;
         private readonly TimeSpan _shutdownTimeout;
         private long _dropped;
+        private int _inProgress;
         private int _queueDisposed;
         private volatile bool _disposed;
 
@@ -45,9 +46,11 @@ namespace HostSimulator.Infrastructure.Logging
         public bool DrainedOnShutdown { get; private set; } = true;
 
         /// <summary>
-        /// The number of writes still queued when <see cref="Dispose"/> timed out. These are lost if the
-        /// process exits before the background worker drains them, so the shutdown path can surface it to
-        /// the user. 0 after a clean shutdown.
+        /// When <see cref="Dispose"/> timed out, the number of writes still queued plus the one the worker
+        /// had already taken and was running (a slow in-progress write counts even though the queue is
+        /// empty). These are lost if the process exits before the worker finishes, so the shutdown path can
+        /// surface it to the user. 0 after a clean shutdown. Prefer <see cref="DrainedOnShutdown"/> as the
+        /// condition to warn on, since this is a best-effort count.
         /// </summary>
         public long UnsavedOnShutdown { get; private set; }
 
@@ -74,8 +77,12 @@ namespace HostSimulator.Infrastructure.Logging
             {
                 foreach (var write in _queue.GetConsumingEnumerable())
                 {
+                    // Count the write as in progress from the moment it leaves the queue, so a slow write
+                    // is still accounted for at shutdown even though the queue no longer holds it.
+                    Interlocked.Increment(ref _inProgress);
                     try { write(); }
                     catch { /* a logging failure must not stop the writer */ }
+                    finally { Interlocked.Decrement(ref _inProgress); }
                 }
             }
             catch (ObjectDisposedException)
@@ -108,8 +115,11 @@ namespace HostSimulator.Infrastructure.Logging
             // app shutdown is never blocked by a stalled disk. But writes not yet taken are lost if the
             // process exits before the worker drains them, so record the shortfall for the caller to show.
             DrainedOnShutdown = false;
-            try { UnsavedOnShutdown = _queue.Count; }
-            catch (ObjectDisposedException) { UnsavedOnShutdown = 0; }
+            long queued;
+            try { queued = _queue.Count; }
+            catch (ObjectDisposedException) { queued = 0; }
+            // Include the write the worker has already dequeued and is still running.
+            UnsavedOnShutdown = queued + Volatile.Read(ref _inProgress);
         }
 
         private void DisposeQueueOnce()

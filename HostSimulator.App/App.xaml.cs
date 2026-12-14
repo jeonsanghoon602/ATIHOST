@@ -50,15 +50,16 @@ namespace HostSimulator.App
                 Trace.TraceError("Shutdown error: " + ex.Message);
             }
 
-            // If flushing the log buffer timed out (for example a stalled disk), some accepted writes
-            // were not saved. Tell the user instead of exiting silently with the loss hidden.
-            if (_services != null && !_services.LogWriterDrainedOnExit && _services.UnsavedLogsOnExit > 0)
+            // If flushing the log buffer timed out (for example a stalled disk), accepted writes may be
+            // lost. Warn on the timeout itself, not on the count, since a slow in-progress write can leave
+            // the count at zero. Tell the user instead of exiting silently with the loss hidden.
+            if (_services != null && !_services.LogWriterDrainedOnExit)
             {
                 var unsaved = _services.UnsavedLogsOnExit;
-                Trace.TraceWarning("Shutdown timed out with " + unsaved + " log write(s) unsaved.");
+                Trace.TraceWarning("Shutdown timed out; " + unsaved + " log write(s) may be unsaved.");
                 MessageBox.Show(
-                    "저장되지 못한 로그가 약 " + unsaved + "건 있습니다.\n" +
-                    "종료 시 파일 기록이 제한 시간 내에 끝나지 않아 일부 로그가 유실되었을 수 있습니다.",
+                    "종료 시 로그 저장이 제한 시간 내에 끝나지 않아 저장되지 못한 로그가 있습니다 (약 " + unsaved + "건).\n" +
+                    "디스크 쓰기 지연으로 일부 로그가 유실되었을 수 있습니다.",
                     "Host Simulator", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
 
