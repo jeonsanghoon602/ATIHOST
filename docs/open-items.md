@@ -55,3 +55,19 @@
 | 2026-11-04 | OI-012 | x64 Platform Target 확정 (HOST-003 SDK PoC) | 개발팀 |
 | 2026-11-04 | OI-013 | XGem300Pro로 예비 시험 후 최종 로컬 시험용 Equipment Simulator를 Root_ROE2.exe로 변경. Host=Active, IP=127.0.0.1, Port=6000, Device ID=1 | 사용자 / 개발팀 |
 | 2026-11-04 | OI-014 | Secs4Net 2.4.4 선정 확정 (HOST-003 SDK PoC, docs/secs4net-sdk-evaluation.md 참조) | 개발팀 |
+
+## 5. HOST-008 반영 현황
+
+출처: `SUN2 micron DQ.xls` (2026-12-07 변경본) → `scripts/export_catalog.ps1` → `HostSimulator.Infrastructure/Catalog/sun2-micron.catalog.json`
+
+| ID | 상태 | 내용 |
+|----|------|------|
+| OI-005 | 반영 | CEID 155개 (CEID 100000, 200000, 300000은 이름이 같은 행이 중복되어 병합) |
+| OI-006 | 반영 | RPTID 33개와 VID 연결 |
+| OI-007 | 반영 | VID 383개와 Data Type (SV/DVVAL/ECV 시트) |
+| OI-008 | 반영 | ALID 178개와 Category, Text, Enabled (Alarm 시트) |
+| OI-009 | **미확정** | 워크북에 RCMD/Parameter 정의가 없어 `remoteCommands`가 비어 있다. 사양 확보 후 JSON에 추가한다. |
+| OI-016 | **미확정** | Host의 동적 Report 연결(S2F33/S2F35) 사용 여부. 현재는 카탈로그 기본 연결에 없는 RPTID가 오면 S6F11을 오류로 보고 응답하지 않는다. |
+| OI-017 | **확인 필요** | 장비 주도 S1F13/S1F1에 대한 Host 응답 본문. 워크북에 메시지 구조 정의가 없어 SEMI E5 관례(S1F2 = L:0, S1F14 = L:2 {COMMACK=0, L:0})를 적용했다. Host가 거절(COMMACK=1)해야 하는 조건도 미정. |
+
+시뮬레이터 확인: `HostSimulator.Poc catalog 127.0.0.1 6000 active 1` (루프백 주소만 허용)
