@@ -1,5 +1,19 @@
 [
   {
+    "ProfileName": "Root_ROE2 (local sim)",
+    "IpAddress": "127.0.0.1",
+    "Port": 6000,
+    "IsActive": true,
+    "DeviceId": 1,
+    "T3": 45,
+    "T5": 10,
+    "T6": 5,
+    "T7": 10,
+    "T8": 5,
+    "AutoReconnect": false,
+    "ReconnectIntervalSeconds": 10
+  },
+  {
     "ProfileName": "LocalEquipmentSim",
     "IpAddress": "127.0.0.1",
     "Port": 5000,
