@@ -7,6 +7,8 @@ namespace HostSimulator.Domain
     public interface IGemService : IDisposable
     {
         GemCommunicationState GemState { get; }
+        /// <summary>Cause of the latest failed Establish Communication or Online request; null after it succeeds.</summary>
+        GemFailure LastFailure { get; }
         event EventHandler<GemStateChangedEventArgs> GemStateChanged;
 
         Task<bool> EstablishCommunicationAsync(CancellationToken cancellationToken = default);

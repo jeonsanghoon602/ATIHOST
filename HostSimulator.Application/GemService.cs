@@ -21,6 +21,8 @@ namespace HostSimulator.Application
 
         public GemCommunicationState GemState => _stateMachine.CurrentState;
 
+        public GemFailure LastFailure { get; private set; }
+
         public event EventHandler<GemStateChangedEventArgs> GemStateChanged;
 
         public GemService(IHsmsConnectionManager connectionManager, ILogger logger)
@@ -50,9 +52,11 @@ namespace HostSimulator.Application
 
             if (_connectionManager.State != ProtocolConnectionState.Selected)
             {
-                _logger.Warn("EstablishCommunication requires HSMS Selected state.");
+                Fail("EstablishCommunication requires HSMS Selected state.", warning: true);
                 return false;
             }
+
+            LastFailure = null;
 
             if (_stateMachine.CurrentState == GemCommunicationState.Disabled)
             {
@@ -74,31 +78,31 @@ namespace HostSimulator.Application
             if (!result.IsSuccess)
             {
                 if (!IsStale(token))
-                    _logger.Error($"S1F13 failed: {result}");
+                    Fail($"S1F13 failed: {result}", result.Status == MessageSendStatus.T3Timeout);
                 return false;
             }
 
             if (!ValidateReply(result.Reply, 1, 14))
             {
-                _logger.Error($"Expected S1F14, received {result.Reply.ToHeaderString()}");
+                Fail($"Expected S1F14, received {result.Reply.ToHeaderString()}");
                 return false;
             }
 
             var commAck = ParseCommAck(result.Reply);
             if (commAck == ParseFailure)
             {
-                _logger.Error("S1F14 COMMACK parse failed: malformed or missing data.");
+                Fail("S1F14 COMMACK parse failed: malformed or missing data.");
                 return false;
             }
             if (commAck != 0)
             {
-                _logger.Warn($"S1F14 COMMACK={commAck}: Communication denied.");
+                Fail($"S1F14 COMMACK={commAck}: Communication denied.", warning: true);
                 return false;
             }
 
             if (!VerifyConnectionAndTransition(generation, GemCommunicationState.CommunicationEstablished, "S1F14 COMMACK=0"))
             {
-                _logger.Warn("Connection changed or GEM state transition to CommunicationEstablished failed.");
+                Fail("Connection changed or GEM state transition to CommunicationEstablished failed.", warning: true);
                 return false;
             }
 
@@ -120,9 +124,11 @@ namespace HostSimulator.Application
             if (_stateMachine.CurrentState != GemCommunicationState.CommunicationEstablished
                 && _stateMachine.CurrentState != GemCommunicationState.Offline)
             {
-                _logger.Warn($"RequestOnline requires CommunicationEstablished or Offline state, current: {_stateMachine.CurrentState}");
+                Fail($"RequestOnline requires CommunicationEstablished or Offline state, current: {_stateMachine.CurrentState}", warning: true);
                 return false;
             }
+
+            LastFailure = null;
 
             var generation = token?.Generation ?? GetGeneration();
 
@@ -139,25 +145,25 @@ namespace HostSimulator.Application
             if (!result.IsSuccess)
             {
                 if (!IsStale(token))
-                    _logger.Error($"S1F17 failed: {result}");
+                    Fail($"S1F17 failed: {result}", result.Status == MessageSendStatus.T3Timeout);
                 return false;
             }
 
             if (!ValidateReply(result.Reply, 1, 18))
             {
-                _logger.Error($"Expected S1F18, received {result.Reply.ToHeaderString()}");
+                Fail($"Expected S1F18, received {result.Reply.ToHeaderString()}");
                 return false;
             }
 
             var onlAck = ParseSingleByteAck(result.Reply);
             if (onlAck == ParseFailure)
             {
-                _logger.Error("S1F18 ONLACK parse failed: malformed or missing data.");
+                Fail("S1F18 ONLACK parse failed: malformed or missing data.");
                 return false;
             }
             if (onlAck != 0 && onlAck != 2)
             {
-                _logger.Warn($"S1F18 ONLACK={onlAck}: Online denied.");
+                Fail($"S1F18 ONLACK={onlAck}: Online denied.", warning: true);
                 return false;
             }
 
@@ -166,7 +172,7 @@ namespace HostSimulator.Application
 
             if (!VerifyConnectionAndTransition(generation, GemCommunicationState.Online, $"S1F18 ONLACK={onlAck}"))
             {
-                _logger.Warn("Connection changed or GEM state transition to Online failed.");
+                Fail("Connection changed or GEM state transition to Online failed.", warning: true);
                 return false;
             }
 
@@ -499,6 +505,15 @@ namespace HostSimulator.Application
                 return ParseFailure;
 
             return bytes[0];
+        }
+
+        private void Fail(string reason, bool isTimeout = false, bool warning = false)
+        {
+            LastFailure = new GemFailure(reason, isTimeout);
+            if (warning)
+                _logger.Warn(reason);
+            else
+                _logger.Error(reason);
         }
 
         private void ThrowIfDisposed()
