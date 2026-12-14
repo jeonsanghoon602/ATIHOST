@@ -18,10 +18,15 @@ namespace HostSimulator.Application
         /// <summary>Bound for closing the scenario's connection after the last step.</summary>
         internal TimeSpan CleanupTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
+        /// <summary>Starts the step deadline; tests replace it to delay the notification.</summary>
+        internal Action<CancellationTokenSource, TimeSpan> ArmDeadline { get; set; } =
+            (source, timeout) => source.CancelAfter(timeout);
+
         private readonly IHsmsConnectionManager _connection;
         private readonly IGemService _gem;
         private readonly ILogger _logger;
         private int _running;
+        private Task _unfinishedStop;
 
         public ScenarioRunner(IHsmsConnectionManager connection, IGemService gem, ILogger logger)
         {
@@ -41,6 +46,12 @@ namespace HostSimulator.Application
             if (profile == null) throw new ArgumentNullException(nameof(profile));
             if (Interlocked.Exchange(ref _running, 1) != 0)
                 throw new InvalidOperationException("A scenario is already running.");
+            // A late disconnect would change the state of the connection the next run opens.
+            if (_unfinishedStop != null && !_unfinishedStop.IsCompleted)
+            {
+                Interlocked.Exchange(ref _running, 0);
+                throw new InvalidOperationException("The previous scenario's disconnect has not finished.");
+            }
 
             var run = new Run(profile);
             EventHandler<PrimaryMessageReceivedEventArgs> onPrimary = (s, e) => run.Inbox.Add(e.Message);
@@ -106,8 +117,11 @@ namespace HostSimulator.Application
 
             using (var stepCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
-                stepCts.CancelAfter(step.Timeout);
+                ArmDeadline(stepCts, step.Timeout);
                 var work = ExecuteAsync(step, run, stepCts.Token);
+                // The timer's notification can be late, so the elapsed time at completion is checked as well.
+                var inTime = work.ContinueWith(_ => watch.Elapsed < step.Timeout,
+                    CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
                 // Not every operation observes the token, so the step is bounded from outside as well.
                 var aborted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -125,6 +139,11 @@ namespace HostSimulator.Application
                     }
                     detail = await work.ConfigureAwait(false);
                     status = StepStatus.Passed;
+                    if (!await inTime.ConfigureAwait(false))
+                    {
+                        status = StepStatus.Timeout;
+                        detail = TimedOut(step, run);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -133,10 +152,10 @@ namespace HostSimulator.Application
                         status = StepStatus.Cancelled;
                         detail = "Cancelled by request.";
                     }
-                    else if (stepCts.IsCancellationRequested)
+                    else if (stepCts.IsCancellationRequested || watch.Elapsed >= step.Timeout)
                     {
                         status = StepStatus.Timeout;
-                        detail = $"Timed out after {step.Timeout.TotalSeconds:0.###}s. {DescribePending(step, run)}".Trim();
+                        detail = TimedOut(step, run);
                     }
                     else
                     {
@@ -153,6 +172,11 @@ namespace HostSimulator.Application
             else
                 _logger.Error(line);
             return new StepResult(index + 1, step.Action, step.Name, status, startedAt, DateTimeOffset.Now, watch.Elapsed, detail);
+        }
+
+        private static string TimedOut(ScenarioStep step, Run run)
+        {
+            return $"Timed out after {step.Timeout.TotalSeconds:0.###}s. {DescribePending(step, run)}".Trim();
         }
 
         private static string DescribePending(ScenarioStep step, Run run)
@@ -180,7 +204,11 @@ namespace HostSimulator.Application
                                 "The connection was not opened by this scenario; it is left open.");
                         return "Already disconnected.";
                     }
-                    await _connection.StopAsync().ConfigureAwait(false);
+                    // Kept until it succeeds: if this step gives up on it, the cleanup waits for this same stop.
+                    var stopping = StopConnectionAsync();
+                    run.PendingStop = stopping;
+                    await stopping.ConfigureAwait(false);
+                    run.PendingStop = null;
                     run.OwnsConnection = false;
                     run.Inbox.Clear();
                     return "Disconnected.";
@@ -304,19 +332,22 @@ namespace HostSimulator.Application
         /// <summary>Closes the scenario's connection and returns why that failed, or null.</summary>
         private async Task<string> CleanupAsync(Run run)
         {
-            if (!run.OwnsConnection)
+            var stop = run.PendingStop;
+            if (stop == null && !run.OwnsConnection)
                 return null;
 
             string error;
             try
             {
-                var stop = _connection.StopAsync();
+                // A second StopAsync returns at once while the first is still running, so reuse the first.
+                stop = stop ?? StopConnectionAsync();
                 if (await Task.WhenAny(stop, Task.Delay(CleanupTimeout)).ConfigureAwait(false) == stop)
                 {
                     await stop.ConfigureAwait(false);
                     return null;
                 }
                 Observe(stop);
+                _unfinishedStop = stop;
                 error = $"Disconnect after the scenario did not finish within {CleanupTimeout.TotalSeconds:0.###}s.";
             }
             catch (Exception ex)
@@ -326,6 +357,20 @@ namespace HostSimulator.Application
 
             _logger.Error(error);
             return error;
+        }
+
+        /// <summary>Stops the connection and throws when the adapter could not disconnect.</summary>
+        private async Task StopConnectionAsync()
+        {
+            if (!(_connection is IStopWithResult reporting))
+            {
+                await _connection.StopAsync().ConfigureAwait(false);
+                return;
+            }
+
+            var error = await reporting.StopAndReportAsync().ConfigureAwait(false);
+            if (error != null)
+                throw new InvalidOperationException($"The adapter failed to disconnect: {error.Message}", error);
         }
 
         private static void Observe(Task task)
@@ -353,6 +398,8 @@ namespace HostSimulator.Application
             public EquipmentProfile Profile { get; }
             public Inbox Inbox { get; } = new Inbox();
             public bool OwnsConnection { get; set; }
+            /// <summary>A disconnect step's stop that has not succeeded yet.</summary>
+            public Task PendingStop { get; set; }
             public SecsMessageData Latest { get; private set; }
             public SecsMessageData LatestPrimary { get; private set; }
 

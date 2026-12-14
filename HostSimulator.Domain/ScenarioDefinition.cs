@@ -141,8 +141,8 @@ namespace HostSimulator.Domain
                             throw Invalid(i, "assert has no earlier received message to read.");
                         break;
                     case ScenarioAction.Delay:
-                        if (step.Delay <= TimeSpan.Zero || step.Delay > step.Timeout)
-                            throw Invalid(i, "delay must be greater than 0 and not longer than the step timeout.");
+                        if (step.Delay <= TimeSpan.Zero || step.Delay >= step.Timeout)
+                            throw Invalid(i, "delay must be greater than 0 and shorter than the step timeout.");
                         break;
                 }
 

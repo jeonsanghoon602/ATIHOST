@@ -42,7 +42,8 @@ namespace HostSimulator.Tests
             /// <summary>Runs inside ReplyAsync before it completes, to finish an operation after its deadline.</summary>
             public Action BeforeReplyCompletes { get; set; }
             public bool DisposeThrows { get; set; }
-            public bool DisconnectHangs { get; set; }
+            /// <summary>What DisconnectAsync returns; null means it succeeds at once.</summary>
+            public Task Disconnecting { get; set; }
 
             public Task ConnectAsync(ConnectionParameters p, TimeSpan t, CancellationToken c = default)
             {
@@ -92,8 +93,7 @@ namespace HostSimulator.Tests
                 return Task.CompletedTask;
             }
 
-            public Task DisconnectAsync() =>
-                DisconnectHangs ? new TaskCompletionSource<bool>().Task : Task.CompletedTask;
+            public Task DisconnectAsync() => Disconnecting ?? Task.CompletedTask;
             public Task<bool> LinktestAsync(TimeSpan t, CancellationToken c = default) => Task.FromResult(true);
             public void Dispose()
             {
@@ -384,7 +384,11 @@ namespace HostSimulator.Tests
         [InlineData(false, true, "did not finish")]
         public async Task FailedCleanup_FailsTheRun(bool disposeThrows, bool disconnectHangs, string reason)
         {
-            var adapter = new FakeAdapter { DisposeThrows = disposeThrows, DisconnectHangs = disconnectHangs };
+            var adapter = new FakeAdapter
+            {
+                DisposeThrows = disposeThrows,
+                Disconnecting = disconnectHangs ? new TaskCompletionSource<bool>().Task : null
+            };
             using (var manager = new HsmsConnectionManager(() => adapter, new NullLogger()))
             using (var gem = new GemService(manager, new NullLogger()))
             {
@@ -410,6 +414,121 @@ namespace HostSimulator.Tests
                     if (Directory.Exists(directory))
                         Directory.Delete(directory, true);
                 }
+            }
+        }
+
+        [Fact]
+        public async Task SuccessPastTheDeadline_IsTimeout_EvenWhenTheTimerIsLate()
+        {
+            var adapter = new FakeAdapter { BeforeReplyCompletes = () => Thread.Sleep(600) };
+            using (var manager = new HsmsConnectionManager(() => adapter, new NullLogger()))
+            using (var gem = new GemService(manager, new NullLogger()))
+            {
+                // The deadline notification never arrives.
+                var runner = new ScenarioRunner(manager, gem, new NullLogger()) { ArmDeadline = (source, timeout) => { } };
+
+                var result = await runner.RunAsync(UpToReply(ReplyEvent(Short)), Profile());
+
+                Assert.Equal(ScenarioStatus.Failed, result.Status);
+                AssertStoppedAt(result, 6, StepStatus.Timeout);
+            }
+        }
+
+        private static ScenarioDefinition ConnectThenDisconnect(TimeSpan timeout) =>
+            Scenario(Step(ScenarioAction.Connect), Step(ScenarioAction.Disconnect, timeout));
+
+        [Fact]
+        public async Task DisconnectStillRunningAfterItsStep_IsReported_AndBlocksTheNextRun()
+        {
+            var disconnect = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var adapter = new FakeAdapter { Disconnecting = disconnect.Task };
+            using (var manager = new HsmsConnectionManager(() => adapter, new NullLogger()))
+            using (var gem = new GemService(manager, new NullLogger()))
+            {
+                var runner = new ScenarioRunner(manager, gem, new NullLogger()) { CleanupTimeout = Short };
+
+                var result = await runner.RunAsync(ConnectThenDisconnect(Short), Profile());
+
+                AssertStoppedAt(result, 2, StepStatus.Timeout);
+                Assert.Contains("did not finish", result.CleanupError);
+                await Assert.ThrowsAsync<InvalidOperationException>(
+                    () => runner.RunAsync(Scenario(Step(ScenarioAction.Disconnect)), Profile()));
+
+                disconnect.SetResult(true);
+                var end = DateTime.UtcNow.AddSeconds(10);
+                while (!adapter.Disposed || manager.State != ProtocolConnectionState.Disconnected)
+                {
+                    Assert.True(DateTime.UtcNow < end, "The stop did not finish.");
+                    await Task.Delay(20);
+                }
+                await Task.Delay(100);
+                var next = await runner.RunAsync(Scenario(Step(ScenarioAction.Disconnect)), Profile());
+                Assert.Equal(ScenarioStatus.Passed, next.Status);
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task CleanupWaitsForTheDisconnectTheStepStarted(bool disconnectFails)
+        {
+            var disconnect = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var adapter = new FakeAdapter { Disconnecting = disconnect.Task };
+            var finish = Task.Delay(700).ContinueWith(_ =>
+            {
+                if (disconnectFails)
+                    disconnect.SetException(new IOException("link stuck"));
+                else
+                    disconnect.SetResult(true);
+            });
+
+            var result = await Run(ConnectThenDisconnect(Short), adapter);
+            await finish;
+
+            AssertStoppedAt(result, 2, StepStatus.Timeout);
+            Assert.True(adapter.Disposed);
+            if (disconnectFails)
+                Assert.Contains("link stuck", result.CleanupError);
+            else
+                Assert.Null(result.CleanupError);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task AdapterDisconnectError_FailsTheRun_ThoughDisposeSucceeds(bool explicitDisconnect)
+        {
+            var adapter = new FakeAdapter { Disconnecting = Task.FromException(new IOException("link stuck")) };
+            var scenario = explicitDisconnect ? ConnectThenDisconnect(Long) : Scenario(Step(ScenarioAction.Connect));
+
+            var result = await Run(scenario, adapter);
+
+            Assert.Equal(ScenarioStatus.Failed, result.Status);
+            Assert.Contains("link stuck", result.CleanupError);
+            Assert.True(adapter.Disposed);
+            if (explicitDisconnect)
+            {
+                AssertStoppedAt(result, 2, StepStatus.Failed);
+                Assert.Contains("link stuck", result.FailedStep.Detail);
+            }
+            else
+            {
+                Assert.Null(result.FailedStep);
+            }
+        }
+
+        [Fact]
+        public async Task StopAsync_StillCompletes_WhenTheAdapterCannotDisconnect()
+        {
+            var adapter = new FakeAdapter { Disconnecting = Task.FromException(new IOException("link stuck")) };
+            using (var manager = new HsmsConnectionManager(() => adapter, new NullLogger()))
+            {
+                await manager.StartAsync(Profile());
+
+                await manager.StopAsync();
+
+                Assert.Equal(ProtocolConnectionState.Disconnected, manager.State);
+                Assert.True(adapter.Disposed);
             }
         }
 

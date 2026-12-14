@@ -54,6 +54,7 @@ namespace HostSimulator.Tests
         [InlineData("{ 'action': 'connect', 'seconds': 1 }")]
         [InlineData("{ 'action': 'delay' }")]
         [InlineData("{ 'action': 'delay', 'seconds': 10, 'timeoutSeconds': 1 }")]
+        [InlineData("{ 'action': 'delay', 'seconds': 10, 'timeoutSeconds': 10 }")]
         [InlineData("{ 'action': 'send' }")]
         [InlineData("{ 'action': 'send', 'message': { 'stream': 1, 'function': 2 } }")]
         [InlineData("{ 'action': 'send', 'message': { 'stream': 1, 'function': 1, 'item': { 'format': 'U1', 'value': 256 } } }")]

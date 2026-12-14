@@ -34,7 +34,7 @@ JSON Scenario를 순서대로 실행하고 단계별 Pass/Fail, 시작·종료·
 | `wait` | `stream`, `function`, `where` | 조건에 맞는 수신 메시지 대기 |
 | `reply` | `message`, `to` | `wait`로 받은 Primary에 응답. `to` 생략 시 마지막 Primary |
 | `assert` | `source`, `path`, `equals` | 필드 값 검사. `source` 생략 시 마지막 수신 메시지 |
-| `delay` | `seconds` | 지정 시간 대기 |
+| `delay` | `seconds` | 지정 시간 대기. `seconds`는 `timeoutSeconds`보다 짧아야 함 |
 
 `establishCommunication`과 `requestOnline`은 이슈의 초기 명령 7개에 추가한 명령이다. `send`로 S1F13/S1F17을 보내면 GEM 상태가 갱신되지 않아 S2F41 같은 명령이 차단되기 때문이다.
 
@@ -53,7 +53,7 @@ JSON Scenario를 순서대로 실행하고 단계별 Pass/Fail, 시작·종료·
 - 첫 번째 실패에서 중단하고 남은 단계는 `Skipped`로 기록한다.
 - 단계 Timeout과 T3 Timeout은 `Timeout`으로 기록하고 전체 결과는 `Failed`다.
 - 수신 메시지는 도착 순서대로 보관하므로 `wait`보다 먼저 온 메시지도 놓치지 않는다.
-- Scenario가 연 연결은 결과와 관계없이 종료한다. 종료가 실패하거나 10초를 넘기면 PASS였던 결과는 `Failed`가 되고, 원인은 결과 파일의 `cleanupError`에 남는다.
+- Scenario가 연 연결은 결과와 관계없이 종료한다. 연결 해제 오류를 포함해 종료가 실패하거나 10초를 넘기면 PASS였던 결과는 `Failed`가 되고, 원인은 결과 파일의 `cleanupError`에 남는다.
 - 호출자가 미리 연 연결은 `disconnect` 단계로도 끊지 않으며 그 단계는 `Failed`가 된다.
 
 ## 제약
