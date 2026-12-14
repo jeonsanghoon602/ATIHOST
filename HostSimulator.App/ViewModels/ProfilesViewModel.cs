@@ -55,9 +55,12 @@ namespace HostSimulator.App.ViewModels
             get { return _selected; }
             set
             {
-                if (SetProperty(ref _selected, value) && value != null)
+                if (SetProperty(ref _selected, value))
                 {
-                    LoadIntoForm(value);
+                    if (value != null)
+                        LoadIntoForm(value);
+                    // Always mirror the selection, including null, so Connect/Scenario can never use a
+                    // profile that is no longer selected (last one deleted, or a new one being composed).
                     _session.SelectedProfile = value;
                 }
                 CommandManager.InvalidateRequerySuggested();
@@ -102,8 +105,9 @@ namespace HostSimulator.App.ViewModels
 
         private void NewProfile()
         {
-            _selected = null;
-            OnPropertyChanged(nameof(Selected));
+            // Clear the selection (and the shared profile) so Connect/Scenario are blocked until the
+            // new profile is saved; then prime the form with defaults.
+            Selected = null;
             ProfileName = "";
             IpAddress = "127.0.0.1";
             Port = 5000;

@@ -37,13 +37,20 @@ namespace HostSimulator.App.ViewModels
             _connection.StateChanged += OnHsmsStateChanged;
             _gem.GemStateChanged += OnGemStateChanged;
 
+            // While a scenario owns the connection, manual state-changing commands are blocked so they
+            // cannot disconnect or flip GEM state under a running scenario; use the scenario's Cancel.
             ConnectCommand = new AsyncRelayCommand(ConnectAsync, CanConnect);
-            DisconnectCommand = new AsyncRelayCommand(DisconnectAsync, () => _hsmsState != ProtocolConnectionState.Disconnected);
-            LinktestCommand = new AsyncRelayCommand(LinktestAsync, () => _hsmsState == ProtocolConnectionState.Selected);
-            EstablishCommCommand = new AsyncRelayCommand(EstablishAsync, () => _hsmsState == ProtocolConnectionState.Selected);
+            DisconnectCommand = new AsyncRelayCommand(DisconnectAsync,
+                () => _hsmsState != ProtocolConnectionState.Disconnected && !_session.IsScenarioRunning);
+            LinktestCommand = new AsyncRelayCommand(LinktestAsync,
+                () => _hsmsState == ProtocolConnectionState.Selected && !_session.IsScenarioRunning);
+            EstablishCommCommand = new AsyncRelayCommand(EstablishAsync,
+                () => _hsmsState == ProtocolConnectionState.Selected && !_session.IsScenarioRunning);
             OnlineCommand = new AsyncRelayCommand(OnlineAsync,
-                () => _gemState == GemCommunicationState.CommunicationEstablished || _gemState == GemCommunicationState.Offline);
-            OfflineCommand = new AsyncRelayCommand(OfflineAsync, () => _gemState == GemCommunicationState.Online);
+                () => (_gemState == GemCommunicationState.CommunicationEstablished || _gemState == GemCommunicationState.Offline)
+                    && !_session.IsScenarioRunning);
+            OfflineCommand = new AsyncRelayCommand(OfflineAsync,
+                () => _gemState == GemCommunicationState.Online && !_session.IsScenarioRunning);
         }
 
         public ICommand ConnectCommand { get; }

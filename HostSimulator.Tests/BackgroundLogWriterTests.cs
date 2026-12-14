@@ -1,0 +1,70 @@
+using System.Threading;
+using HostSimulator.Infrastructure.Logging;
+using Xunit;
+
+namespace HostSimulator.Tests
+{
+    public class BackgroundLogWriterTests
+    {
+        [Fact]
+        public void Dispose_DrainsAllQueuedWrites()
+        {
+            int count = 0;
+            using (var writer = new BackgroundLogWriter())
+            {
+                for (var i = 0; i < 500; i++)
+                    writer.Post(() => Interlocked.Increment(ref count));
+                // Dispose joins the worker, so every queued write must have run.
+            }
+
+            Assert.Equal(500, count);
+        }
+
+        [Fact]
+        public void Post_RunsOnBackgroundThread()
+        {
+            var callerThread = Thread.CurrentThread.ManagedThreadId;
+            int workerThread = 0;
+            var done = new ManualResetEventSlim();
+
+            using (var writer = new BackgroundLogWriter())
+            {
+                writer.Post(() =>
+                {
+                    workerThread = Thread.CurrentThread.ManagedThreadId;
+                    done.Set();
+                });
+                Assert.True(done.Wait(2000), "background write did not run");
+            }
+
+            Assert.NotEqual(callerThread, workerThread);
+        }
+
+        [Fact]
+        public void Post_AfterDispose_IsIgnored()
+        {
+            var writer = new BackgroundLogWriter();
+            writer.Dispose();
+
+            var exception = Record.Exception(() => writer.Post(() => { }));
+
+            Assert.Null(exception);
+        }
+
+        [Fact]
+        public void Post_DropsWhenFull_WithoutBlocking()
+        {
+            var release = new ManualResetEventSlim();
+            using (var writer = new BackgroundLogWriter(capacity: 1))
+            {
+                // Occupy the worker so the queue fills.
+                writer.Post(() => release.Wait(2000));
+                for (var i = 0; i < 50; i++)
+                    writer.Post(() => { });
+
+                release.Set();
+                Assert.True(writer.Dropped > 0, "expected some writes to be dropped when full");
+            }
+        }
+    }
+}

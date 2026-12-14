@@ -53,6 +53,26 @@ namespace HostSimulator.Tests
         }
 
         [Fact]
+        public void Log_OffloadsInnerWriteThroughDispatcher()
+        {
+            var inner = new RecordingMessageLogger();
+            System.Action captured = null;
+            var logger = new ObservableMessageLogger(inner, work => captured = work);
+            var events = new System.Collections.Generic.List<MessageLogEntry>();
+            logger.MessageLogged += (s, e) => events.Add(e);
+
+            logger.Log(Entry(MessageDirection.Sent));
+
+            // Event fires immediately; the inner (file) write is deferred to the dispatcher.
+            Assert.Single(events);
+            Assert.Empty(inner.Entries);
+            Assert.NotNull(captured);
+
+            captured();
+            Assert.Single(inner.Entries);
+        }
+
+        [Fact]
         public void Log_StillRaisesEvent_WhenInnerThrows()
         {
             var inner = new RecordingMessageLogger { Throw = true };

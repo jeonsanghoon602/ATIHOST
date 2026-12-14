@@ -55,6 +55,26 @@ namespace HostSimulator.Tests
         }
 
         [Fact]
+        public void Emit_OffloadsInnerWriteThroughDispatcher()
+        {
+            var inner = new RecordingLogger();
+            System.Action captured = null;
+            var logger = new ObservableLogger(inner, work => captured = work);
+            var events = new System.Collections.Generic.List<LogLine>();
+            logger.Logged += (s, e) => events.Add(e);
+
+            logger.Info("deferred");
+
+            // Event fires immediately; the inner (file) write is deferred to the dispatcher.
+            Assert.Single(events);
+            Assert.Empty(inner.Lines);
+            Assert.NotNull(captured);
+
+            captured();
+            Assert.Equal(new[] { "INFO:deferred" }, inner.Lines);
+        }
+
+        [Fact]
         public void Emit_WorksWithNoInnerLogger()
         {
             var logger = new ObservableLogger();

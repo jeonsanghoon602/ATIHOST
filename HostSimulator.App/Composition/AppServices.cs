@@ -32,6 +32,7 @@ namespace HostSimulator.App.Composition
 
         private readonly HsmsConnectionManager _connectionManager;
         private readonly GemService _gemService;
+        private readonly BackgroundLogWriter _logWriter;
         private bool _disposed;
 
         public AppServices()
@@ -44,12 +45,16 @@ namespace HostSimulator.App.Composition
             MonitorMaxRows = ParsePositive(settings.GetSetting("MonitorMaxRows", "2000"), 2000);
             EventLogMaxRows = ParsePositive(settings.GetSetting("EventLogMaxRows", "5000"), 5000);
 
+            // File writes run on this background thread so the communication receive loop and UI never
+            // wait on disk I/O (HOST-010: do not block the communication thread).
+            _logWriter = new BackgroundLogWriter();
+
             var fileLogger = new FileLogger(logDirectory);
-            ObservableLogger = new ObservableLogger(fileLogger);
+            ObservableLogger = new ObservableLogger(fileLogger, _logWriter.Post);
             Logger = ObservableLogger;
 
             var messageFileLogger = new MessageFileLogger(logDirectory);
-            MessageLogger = new ObservableMessageLogger(messageFileLogger);
+            MessageLogger = new ObservableMessageLogger(messageFileLogger, _logWriter.Post);
 
             // The adapter factory is the only link to the SDK. HsmsConnectionManager asks for a fresh
             // adapter on every (re)connect.
@@ -78,6 +83,8 @@ namespace HostSimulator.App.Composition
             // GEM first so it unsubscribes from the connection before the connection is torn down.
             _gemService.Dispose();
             _connectionManager.Dispose();
+            // Last, so writes queued during teardown are flushed.
+            _logWriter.Dispose();
         }
     }
 }

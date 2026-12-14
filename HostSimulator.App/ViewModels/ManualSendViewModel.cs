@@ -86,6 +86,15 @@ namespace HostSimulator.App.ViewModels
                 return;
             }
 
+            // These carry a dedicated GEM state transition; sending them raw would leave the Host GEM
+            // state out of step with the equipment. Route the user to the dedicated buttons instead.
+            if (IsGemLifecycleMessage(message))
+            {
+                Status = $"S{message.Stream}F{message.Function}은 수동 전송이 차단됩니다. "
+                    + "상단의 Establish Comm / Online / Offline 전용 버튼을 사용하세요.";
+                return;
+            }
+
             Status = $"S{message.Stream}F{message.Function} 전송 중...";
             var result = await _gem.SendAsync(message, CancellationToken.None).ConfigureAwait(true);
 
@@ -100,18 +109,21 @@ namespace HostSimulator.App.ViewModels
                 : "전송 성공 (응답 불필요).";
         }
 
+        /// <summary>S1F13/S1F17/S1F15 belong to the GEM service's dedicated transitions, not raw send.</summary>
+        private static bool IsGemLifecycleMessage(SecsMessageData message)
+        {
+            return message.Stream == 1
+                && (message.Function == 13 || message.Function == 15 || message.Function == 17);
+        }
+
         private static List<MessageTemplate> DefaultTemplates()
         {
+            // Establish Communication (S1F13), Online (S1F17) and Offline (S1F15) are intentionally left
+            // out: they are driven by the dedicated buttons so the GEM state stays consistent.
             return new List<MessageTemplate>
             {
                 new MessageTemplate("S1F1 Are You There (W)",
                     "{ \"stream\": 1, \"function\": 1, \"wBit\": true }"),
-                new MessageTemplate("S1F13 Establish Communication (W)",
-                    "{ \"stream\": 1, \"function\": 13, \"wBit\": true, \"item\": { \"format\": \"List\", \"items\": [] } }"),
-                new MessageTemplate("S1F17 Request ONLINE (W)",
-                    "{ \"stream\": 1, \"function\": 17, \"wBit\": true }"),
-                new MessageTemplate("S1F15 Request OFFLINE (W)",
-                    "{ \"stream\": 1, \"function\": 15, \"wBit\": true }"),
                 new MessageTemplate("S2F41 Host Command (W) - RCMD 편집 필요",
                     "{\n  \"stream\": 2,\n  \"function\": 41,\n  \"wBit\": true,\n  \"item\": {\n    \"format\": \"List\",\n    \"items\": [\n      { \"format\": \"Ascii\", \"value\": \"REPLACE_WITH_RCMD\" },\n      { \"format\": \"List\", \"items\": [] }\n    ]\n  }\n}")
             };

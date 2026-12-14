@@ -15,12 +15,15 @@ App.xaml.cs
 
 - 상태/수신 이벤트는 통신 스레드에서 발생하므로 `Dispatcher`로 UI 스레드에 전달한다.
 - 모든 명령은 비동기(`AsyncRelayCommand`)로 실행되어 UI를 차단하지 않는다.
+- 파일 로그 기록은 `BackgroundLogWriter`(전용 백그라운드 스레드)로 오프로드하여 통신 수신 루프가
+  디스크 쓰기를 기다리지 않는다.
 
 ## 상단 상태 바 (항상 표시)
 
 - Profile 선택, HSMS 상태, GEM 상태를 실시간으로 표시한다(연결 시 초록, Online 시 파랑).
 - 버튼: Connect / Disconnect / Linktest / Establish Comm / Online / Offline.
-  각 버튼은 현재 상태에서 허용될 때만 활성화된다.
+  각 버튼은 현재 상태에서 허용될 때만 활성화되며, Scenario 실행 중에는 수동 상태 변경 버튼이
+  비활성화된다(중단은 Scenario 탭의 Cancel 사용).
 
 ## 탭
 
@@ -28,8 +31,9 @@ App.xaml.cs
 - 왼쪽: 송수신 메시지 목록(시간, 방향, 헤더). 행 선택 시 Parsed/Raw 상세를 아래에 표시한다.
   - 대량 로그 대응: 수신은 큐에 모았다가 타이머로 일괄 반영하고, 가상화 리스트와
     최대 행 수(`MonitorMaxRows`) 제한으로 화면이 멈추지 않는다. 일시정지/지우기/자동 스크롤 지원.
-- 오른쪽: 수동 메시지 전송. 템플릿(S1F1/S1F13/S1F17/S1F15/S2F41 골격)을 고르거나
-  JSON으로 직접 편집한 뒤 전송한다. 전송은 GEM 상태 정책을 따른다.
+- 오른쪽: 수동 메시지 전송. 템플릿(S1F1, S2F41 골격)을 고르거나 JSON으로 직접 편집한 뒤 전송한다.
+  전송은 GEM 상태 정책을 따른다. GEM 전이가 걸린 S1F13/S1F15/S1F17은 상태 불일치를 막기 위해
+  수동 전송에서 차단하며, 상단의 Establish Comm / Online / Offline 전용 버튼을 사용한다.
 
 ### Scenario
 - Scenario 폴더(`ScenariosDirectory`)의 `*.json` 목록에서 선택하면 단계 정의를 보여준다.

@@ -11,12 +11,19 @@ namespace HostSimulator.Infrastructure.Logging
     public sealed class ObservableLogger : ILogger
     {
         private readonly ILogger _inner;
+        private readonly Action<Action> _dispatch;
 
         public event EventHandler<LogLine> Logged;
 
-        public ObservableLogger(ILogger inner = null)
+        /// <param name="inner">Optional sink (for example the file log).</param>
+        /// <param name="dispatch">
+        /// Optional dispatcher that runs the inner write elsewhere (for example a background thread) so
+        /// the calling thread does not wait on disk I/O. When null the inner write runs synchronously.
+        /// </param>
+        public ObservableLogger(ILogger inner = null, Action<Action> dispatch = null)
         {
             _inner = inner;
+            _dispatch = dispatch;
         }
 
         public void Info(string message) => Emit("INFO", message);
@@ -25,15 +32,22 @@ namespace HostSimulator.Infrastructure.Logging
 
         private void Emit(string level, string message)
         {
-            try
+            if (_inner != null)
             {
-                if (level == "INFO") _inner?.Info(message);
-                else if (level == "WARN") _inner?.Warn(message);
-                else _inner?.Error(message);
-            }
-            catch
-            {
-                // A file-logging failure must not propagate onto a communication thread.
+                Action write = () =>
+                {
+                    try
+                    {
+                        if (level == "INFO") _inner.Info(message);
+                        else if (level == "WARN") _inner.Warn(message);
+                        else _inner.Error(message);
+                    }
+                    catch { /* a file-logging failure must not propagate onto a communication thread */ }
+                };
+                if (_dispatch != null)
+                    _dispatch(write);
+                else
+                    write();
             }
 
             Logged?.Invoke(this, new LogLine(DateTimeOffset.Now, level, message));
