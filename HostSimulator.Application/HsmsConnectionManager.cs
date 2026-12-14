@@ -5,7 +5,7 @@ using HostSimulator.Domain;
 
 namespace HostSimulator.Application
 {
-    public sealed class HsmsConnectionManager : IHsmsConnectionManager, ICommandGateRegistration, IStopNotification
+    public sealed class HsmsConnectionManager : IHsmsConnectionManager, ICommandGateRegistration, IStopNotification, ISessionBoundSender
     {
         private readonly Func<IProtocolAdapter> _adapterFactory;
         private readonly ILogger _logger;
@@ -18,6 +18,7 @@ namespace HostSimulator.Application
         private bool _disposed;
         private bool _running;
         private bool _initialConnecting;
+        private long _session;
 
         public ProtocolConnectionState State { get; private set; } = ProtocolConnectionState.Disconnected;
         private Func<byte, byte, bool> _commandGate;
@@ -140,7 +141,22 @@ namespace HostSimulator.Application
             return adapter.LinktestAsync(timeout, cancellationToken);
         }
 
+        long ISessionBoundSender.CurrentSession
+        {
+            get { lock (_lock) { return _session; } }
+        }
+
+        Task<MessageSendResult> ISessionBoundSender.SendAsync(SecsMessageData message, long session, CancellationToken cancellationToken)
+        {
+            return SendCoreAsync(message, session, cancellationToken);
+        }
+
         public Task<MessageSendResult> SendAsync(SecsMessageData message, CancellationToken cancellationToken = default)
+        {
+            return SendCoreAsync(message, null, cancellationToken);
+        }
+
+        private Task<MessageSendResult> SendCoreAsync(SecsMessageData message, long? session, CancellationToken cancellationToken)
         {
             if (message == null)
                 throw new ArgumentNullException(nameof(message));
@@ -152,6 +168,11 @@ namespace HostSimulator.Application
             {
                 if (_disposed)
                     throw new ObjectDisposedException(nameof(HsmsConnectionManager));
+                if (session.HasValue && session.Value != _session)
+                {
+                    return Task.FromResult(MessageSendResult.Error(
+                        $"Connection changed before send of S{message.Stream}F{message.Function}"));
+                }
                 adapter = _adapter;
                 gate = _commandGate;
             }
@@ -241,7 +262,11 @@ namespace HostSimulator.Application
             adapter.PrimaryMessageReceived += OnAdapterPrimaryMessageReceived;
             adapter.UnexpectedMessageReceived += OnAdapterUnexpectedMessageReceived;
 
-            lock (_lock) { _adapter = adapter; }
+            lock (_lock)
+            {
+                _adapter = adapter;
+                _session++;
+            }
 
             try
             {

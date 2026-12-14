@@ -37,9 +37,16 @@ namespace HostSimulator.Application
                 stop.Stopped += OnConnectionStopped;
         }
 
-        public async Task<bool> EstablishCommunicationAsync(CancellationToken cancellationToken = default)
+        public Task<bool> EstablishCommunicationAsync(CancellationToken cancellationToken = default)
+        {
+            return EstablishCommunicationAsync(null, cancellationToken);
+        }
+
+        private async Task<bool> EstablishCommunicationAsync(SessionToken? token, CancellationToken cancellationToken)
         {
             ThrowIfDisposed();
+            if (IsStale(token))
+                return false;
 
             if (_connectionManager.State != ProtocolConnectionState.Selected)
             {
@@ -52,7 +59,7 @@ namespace HostSimulator.Application
                 _stateMachine.TryTransition(GemCommunicationState.NotCommunicating, "HSMS Selected");
             }
 
-            var generation = GetGeneration();
+            var generation = token?.Generation ?? GetGeneration();
 
             var s1f13 = new SecsMessageData(
                 stream: 1,
@@ -62,11 +69,12 @@ namespace HostSimulator.Application
                 item: SecsItemData.CreateList());
 
             _logger.Info("Sending S1F13 (Establish Communication Request)...");
-            var result = await _connectionManager.SendAsync(s1f13, cancellationToken).ConfigureAwait(false);
+            var result = await SendInSessionAsync(s1f13, token, cancellationToken).ConfigureAwait(false);
 
             if (!result.IsSuccess)
             {
-                _logger.Error($"S1F13 failed: {result}");
+                if (!IsStale(token))
+                    _logger.Error($"S1F13 failed: {result}");
                 return false;
             }
 
@@ -98,9 +106,16 @@ namespace HostSimulator.Application
             return true;
         }
 
-        public async Task<bool> RequestOnlineAsync(CancellationToken cancellationToken = default)
+        public Task<bool> RequestOnlineAsync(CancellationToken cancellationToken = default)
+        {
+            return RequestOnlineAsync(null, cancellationToken);
+        }
+
+        private async Task<bool> RequestOnlineAsync(SessionToken? token, CancellationToken cancellationToken)
         {
             ThrowIfDisposed();
+            if (IsStale(token))
+                return false;
 
             if (_stateMachine.CurrentState != GemCommunicationState.CommunicationEstablished
                 && _stateMachine.CurrentState != GemCommunicationState.Offline)
@@ -109,7 +124,7 @@ namespace HostSimulator.Application
                 return false;
             }
 
-            var generation = GetGeneration();
+            var generation = token?.Generation ?? GetGeneration();
 
             var s1f17 = new SecsMessageData(
                 stream: 1,
@@ -119,11 +134,12 @@ namespace HostSimulator.Application
                 item: null);
 
             _logger.Info("Sending S1F17 (Request Online)...");
-            var result = await _connectionManager.SendAsync(s1f17, cancellationToken).ConfigureAwait(false);
+            var result = await SendInSessionAsync(s1f17, token, cancellationToken).ConfigureAwait(false);
 
             if (!result.IsSuccess)
             {
-                _logger.Error($"S1F17 failed: {result}");
+                if (!IsStale(token))
+                    _logger.Error($"S1F17 failed: {result}");
                 return false;
             }
 
@@ -296,23 +312,55 @@ namespace HostSimulator.Application
             }
         }
 
-        private async Task RecoverOnlineAsync(long generation)
+        /// <summary>Identifies the connection that queued a recovery, so late work cannot act on a newer one.</summary>
+        private struct SessionToken
+        {
+            public SessionToken(long generation, long? session)
+            {
+                Generation = generation;
+                Session = session;
+            }
+
+            public long Generation { get; }
+            public long? Session { get; }
+        }
+
+        private bool IsStale(SessionToken? token)
+        {
+            return token.HasValue && token.Value.Generation != GetGeneration();
+        }
+
+        private Task<MessageSendResult> SendInSessionAsync(
+            SecsMessageData message, SessionToken? token, CancellationToken cancellationToken)
+        {
+            if (token?.Session != null && _connectionManager is ISessionBoundSender sender)
+                return sender.SendAsync(message, token.Value.Session.Value, cancellationToken);
+            return _connectionManager.SendAsync(message, cancellationToken);
+        }
+
+        private async Task RecoverOnlineAsync(SessionToken token)
         {
             try
             {
                 _logger.Info("Recovering GEM Online after reconnect...");
-                if (!await EstablishCommunicationAsync().ConfigureAwait(false))
-                {
-                    _logger.Error("GEM recovery failed at Establish Communication (S1F13/S1F14); Online not requested.");
-                    return;
-                }
-                if (generation != GetGeneration())
+                var established = await EstablishCommunicationAsync(token, CancellationToken.None).ConfigureAwait(false);
+                if (IsStale(token))
                 {
                     _logger.Warn("GEM recovery abandoned: the connection changed.");
                     return;
                 }
-                if (!await RequestOnlineAsync().ConfigureAwait(false))
-                    _logger.Error("GEM recovery failed at Request Online (S1F17/S1F18).");
+                if (!established)
+                {
+                    _logger.Error("GEM recovery failed at Establish Communication (S1F13/S1F14); Online not requested.");
+                    return;
+                }
+                if (!await RequestOnlineAsync(token, CancellationToken.None).ConfigureAwait(false))
+                {
+                    if (IsStale(token))
+                        _logger.Warn("GEM recovery abandoned: the connection changed.");
+                    else
+                        _logger.Error("GEM recovery failed at Request Online (S1F17/S1F18).");
+                }
             }
             catch (Exception ex)
             {
@@ -331,7 +379,9 @@ namespace HostSimulator.Application
                 if (_restoreOnline && Interlocked.Exchange(ref _recoveryGeneration, generation) != generation)
                 {
                     // Off the adapter's callback thread: the reply needs its receive path to keep running.
-                    Task.Run(() => RecoverOnlineAsync(generation));
+                    var token = new SessionToken(
+                        generation, (_connectionManager as ISessionBoundSender)?.CurrentSession);
+                    Task.Run(() => RecoverOnlineAsync(token));
                 }
             }
             else if (e.NewState == ProtocolConnectionState.Disconnected

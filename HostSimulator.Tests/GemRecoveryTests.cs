@@ -211,6 +211,67 @@ namespace HostSimulator.Tests
             }
         }
 
+        /// <summary>Holds the first matching log call once armed, to pause a recovery at that exact step.</summary>
+        private sealed class GateLogger : ILogger
+        {
+            private string _pauseAt;
+            public ManualResetEventSlim Reached { get; } = new ManualResetEventSlim();
+            public ManualResetEventSlim Release { get; } = new ManualResetEventSlim();
+            public ConcurrentQueue<string> Lines { get; } = new ConcurrentQueue<string>();
+
+            public void Arm(string prefix) => _pauseAt = prefix;
+
+            public void Info(string message)
+            {
+                Lines.Enqueue("I " + message);
+                var pauseAt = _pauseAt;
+                if (pauseAt != null && message.StartsWith(pauseAt)
+                    && Interlocked.CompareExchange(ref _pauseAt, null, pauseAt) == pauseAt)
+                {
+                    Reached.Set();
+                    Release.Wait(TimeSpan.FromSeconds(30));
+                }
+            }
+
+            public void Warn(string message) => Lines.Enqueue("W " + message);
+            public void Error(string message) => Lines.Enqueue("E " + message);
+        }
+
+        [Theory]
+        [InlineData("Recovering GEM Online", 0)]
+        [InlineData("Sending S1F13", 0)]
+        [InlineData("Sending S1F17", 1)]
+        public async Task LateRecoveryFromEarlierSession_SendsNothingOnTheNextSession(string pauseAt, int sentBySecond)
+        {
+            var adapters = new ConcurrentQueue<FakeAdapter>();
+            var log = new GateLogger();
+            using (var manager = new HsmsConnectionManager(
+                () => { var a = new FakeAdapter(); adapters.Enqueue(a); return a; }, new ListLogger()))
+            using (var gem = new GemService(manager, log))
+            {
+                await manager.StartAsync(Profile());
+                Assert.True(await gem.EstablishCommunicationAsync());
+                Assert.True(await gem.RequestOnlineAsync());
+
+                log.Arm(pauseAt);
+                adapters.First().Raise(ProtocolConnectionState.Disconnected, StateChangeReason.CommunicationError);
+                await WaitFor(() => log.Reached.IsSet);
+                var second = adapters.Last();
+
+                second.Raise(ProtocolConnectionState.Disconnected, StateChangeReason.CommunicationError);
+                await WaitFor(() => adapters.Count == 3 && gem.GemState == GemCommunicationState.Online);
+                var third = adapters.Last();
+
+                log.Release.Set();
+                await WaitFor(() => log.Lines.Any(l => l.StartsWith("W GEM recovery abandoned")));
+
+                Assert.Equal(new byte[] { 13, 17 }, third.Sent.Select(m => m.Function).ToArray());
+                Assert.Equal(sentBySecond, second.Sent.Count);
+                Assert.Equal(GemCommunicationState.Online, gem.GemState);
+                Assert.DoesNotContain(log.Lines, l => l.StartsWith("E "));
+            }
+        }
+
         private static int FreePort()
         {
             var listener = new TcpListener(IPAddress.Loopback, 0);
