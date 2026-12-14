@@ -57,6 +57,36 @@ namespace HostSimulator.Tests
         }
 
         [Fact]
+        public void FromSettings_OutOfRangeRetentionDays_FallsBackToDefault()
+        {
+            // int.MaxValue days would overflow the age-cutoff arithmetic; it must fall back, not pass through.
+            var settings = new StubSettings(new Dictionary<string, string>
+            {
+                ["LogRetentionDays"] = int.MaxValue.ToString(),
+            });
+
+            var options = LogRetentionOptions.FromSettings(settings);
+
+            Assert.Equal(LogRetentionOptions.DefaultRetentionDays, options.RetentionDays);
+            Assert.True(options.RetentionDays <= LogRetentionOptions.MaxRetentionDays);
+        }
+
+        [Fact]
+        public void FromSettings_OverflowingMegabytes_FallsBackToDefault()
+        {
+            // A value this large would overflow when multiplied to bytes and silently disable the limit.
+            var settings = new StubSettings(new Dictionary<string, string>
+            {
+                ["LogMaxTotalSizeMB"] = "8796093022208",
+            });
+
+            var options = LogRetentionOptions.FromSettings(settings);
+
+            Assert.Equal(LogRetentionOptions.DefaultMaxTotalSizeBytes, options.MaxTotalSizeBytes);
+            Assert.True(options.MaxTotalSizeBytes > 0, "the total-size cap must stay enabled, not overflow to a disabled/negative value");
+        }
+
+        [Fact]
         public void ZeroValues_DisableLimits()
         {
             var settings = new StubSettings(new Dictionary<string, string>

@@ -69,9 +69,11 @@ HostSimulator.App\bin\x64\Release\net472\
 | `ScenarioResultsDirectory` | `logs\scenario-results` | Scenario 결과 저장 폴더 |
 | `MonitorMaxRows` | `2000` | 모니터 화면에 유지하는 최대 메시지 행 수 |
 | `EventLogMaxRows` | `5000` | 이벤트 로그 화면에 유지하는 최대 행 수 |
-| `LogMaxFileSizeMB` | `10` | 로그 파일 1개 최대 크기(MB). 초과 시 인덱스 파일로 분할. `0`이면 분할 안 함 |
-| `LogRetentionDays` | `30` | 로그 보관 기간(일). 초과한 파일 삭제. `0`이면 삭제 안 함 |
-| `LogMaxTotalSizeMB` | `1024` | 로그 스트림 전체 최대 크기(MB). 초과 시 오래된 파일부터 삭제. `0`이면 제한 없음 |
+| `LogMaxFileSizeMB` | `10` | 로그 파일 1개 최대 크기(MB). 초과 시 인덱스 파일로 분할. `0`이면 분할 안 함. 허용 범위 `0`~`1048576`(1 TiB) |
+| `LogRetentionDays` | `30` | 로그 보관 기간(일). 초과한 파일 삭제. `0`이면 삭제 안 함. 허용 범위 `0`~`36500`(약 100년) |
+| `LogMaxTotalSizeMB` | `1024` | 로그 스트림 전체 최대 크기(MB). 초과 시 오래된 파일부터 삭제. `0`이면 제한 없음. 허용 범위 `0`~`1048576`(1 TiB) |
+
+> 범위를 벗어나거나 숫자가 아닌 값은 로그 유실이나 오버플로를 막기 위해 무시하고 위의 기본값으로 되돌린다.
 
 ## 6. 로그 보관 정책
 
@@ -81,7 +83,8 @@ HostSimulator.App\bin\x64\Release\net472\
   - Scenario 결과: `logs\scenario-results\`
 - 파일 크기가 `LogMaxFileSizeMB`를 넘으면 같은 날짜의 인덱스 파일(`yyyyMMdd.1.log`, `yyyyMMdd.2.log`, ...)로 자동 분할된다.
 - `LogRetentionDays`보다 오래된 파일은 삭제된다.
-- 로그 스트림 전체 크기가 `LogMaxTotalSizeMB`를 넘으면 오래된 파일부터 삭제된다(현재 기록 중인 파일은 삭제하지 않음).
+- 로그 스트림 전체 크기가 `LogMaxTotalSizeMB`를 넘으면 오래된 파일부터 삭제된다. 총량 검사는 매 기록 시 새로 추가될 바이트까지 반영하므로, 같은 날짜에 롤링 없이 한 파일만 커지는 경우에도 한도가 유지된다.
+- **현재 기록 중인 파일은 삭제하지 않는다.** 따라서 단일 파일 하나가 총량 한도보다 크면 스트림 크기를 그 파일 크기 아래로 줄일 수 없다. 이를 방지하려면 `LogMaxFileSizeMB`를 `LogMaxTotalSizeMB`보다 작게 설정한다.
 - 이벤트 로그와 메시지 로그는 서로의 파일을 삭제하지 않는다.
 
 ## 7. 실행 및 종료

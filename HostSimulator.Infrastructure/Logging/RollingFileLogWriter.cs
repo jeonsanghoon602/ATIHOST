@@ -19,11 +19,22 @@ namespace HostSimulator.Infrastructure.Logging
     /// deletes files that match its own prefix and this name pattern, so two writers sharing a directory
     /// (the event log and the message log) never disturb each other's files.
     /// </para>
+    /// <para>
+    /// The total-size cap is checked on every append against the incoming bytes, so the stream stays bounded
+    /// even while a single file keeps growing (no roll) within one day. The file currently being written is
+    /// never deleted: if a single file is itself larger than the cap, the stream cannot shrink below that
+    /// file's size, so set <see cref="LogRetentionOptions.MaxFileSizeBytes"/> below the total cap to keep it
+    /// bounded.
+    /// </para>
     /// Instances are thread-safe; every public operation is serialized on an internal lock.
     /// </summary>
     public sealed class RollingFileLogWriter
     {
         private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
+        // Upper bound for the age cutoff so a very large retention value cannot push DateTime.AddDays out of
+        // range and throw. FromSettings already validates configured values; this guards the public ctor too.
+        private const int MaxRetentionDaysForCutoff = 36500; // ~100 years
 
         private readonly string _directory;
         private readonly string _prefix;
@@ -35,6 +46,9 @@ namespace HostSimulator.Infrastructure.Logging
         private int _currentIndex;
         private string _currentPath;
         private long _currentSize;
+        // Running total of all this stream's files on disk. Reconciled by a full scan whenever the day rolls,
+        // then maintained incrementally as writes are appended and old files are deleted.
+        private long _streamTotalBytes;
 
         public RollingFileLogWriter(string directory, string filePrefix, LogRetentionOptions options)
         {
@@ -65,8 +79,13 @@ namespace HostSimulator.Infrastructure.Logging
                 if (_options.SizeRollingEnabled && _currentSize > 0 && _currentSize + bytes > _options.MaxFileSizeBytes)
                     RollToNextIndex();
 
+                // Delete old files to make room for this write before it lands, so the total-size cap holds
+                // even when the current file keeps growing without a roll.
+                EnsureTotalCapFits(bytes);
+
                 File.AppendAllText(_currentPath, content, Utf8NoBom);
                 _currentSize += bytes;
+                _streamTotalBytes += bytes;
             }
         }
 
@@ -76,80 +95,91 @@ namespace HostSimulator.Infrastructure.Logging
             _currentIndex = HighestIndexForDate(date);
             _currentPath = BuildPath(date, _currentIndex);
             _currentSize = FileLength(_currentPath);
+            _streamTotalBytes = TotalStreamBytes();
 
             if (_options.SizeRollingEnabled && _currentSize > 0 && _currentSize >= _options.MaxFileSizeBytes)
                 RollToNextIndex();
-            else
-                Cleanup(date);
+
+            RunAgeCleanup(date);
         }
 
         private void RollToNextIndex()
         {
             _currentIndex++;
             _currentPath = BuildPath(_currentDate, _currentIndex);
-            _currentSize = FileLength(_currentPath);
-            Cleanup(_currentDate);
+            _currentSize = FileLength(_currentPath); // normally a fresh 0-byte target
+        }
+
+        private void RunAgeCleanup(DateTime today)
+        {
+            if (!_options.AgeDeletionEnabled)
+                return;
+
+            var days = Math.Min(_options.RetentionDays, MaxRetentionDaysForCutoff);
+            DateTime cutoff;
+            try
+            {
+                cutoff = today.Date.AddDays(-days);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return;
+            }
+
+            foreach (var file in SafeEnumerate().Where(f => f.Date < cutoff).ToList())
+            {
+                if (IsCurrentFile(file.Path))
+                    continue;
+                if (TryDelete(file.Path))
+                    _streamTotalBytes -= file.Length;
+            }
+        }
+
+        private void EnsureTotalCapFits(long incomingBytes)
+        {
+            if (!_options.TotalSizeCapEnabled)
+                return;
+            if (_streamTotalBytes + incomingBytes <= _options.MaxTotalSizeBytes)
+                return;
+
+            // Oldest first (by date, then roll index); never delete the file being written.
+            foreach (var file in SafeEnumerate().OrderBy(f => f.Date).ThenBy(f => f.Index))
+            {
+                if (_streamTotalBytes + incomingBytes <= _options.MaxTotalSizeBytes)
+                    break;
+                if (IsCurrentFile(file.Path))
+                    continue;
+                if (TryDelete(file.Path))
+                    _streamTotalBytes -= file.Length;
+            }
         }
 
         private int HighestIndexForDate(DateTime date)
         {
             var highest = 0;
-            foreach (var file in EnumerateStreamFiles())
+            foreach (var file in SafeEnumerate())
             {
-                if (TryParseName(Path.GetFileName(file.Path), out var fileDate, out var index)
-                    && fileDate == date.Date && index > highest)
-                {
-                    highest = index;
-                }
+                if (file.Date == date.Date && file.Index > highest)
+                    highest = file.Index;
             }
             return highest;
         }
 
-        private void Cleanup(DateTime today)
-        {
-            if (!_options.AgeDeletionEnabled && !_options.TotalSizeCapEnabled)
-                return;
+        private long TotalStreamBytes() => SafeEnumerate().Sum(f => f.Length);
 
-            List<LogFile> files;
+        private List<LogFile> SafeEnumerate()
+        {
             try
             {
-                files = EnumerateStreamFiles().ToList();
+                return EnumerateStreamFiles().ToList();
             }
             catch (IOException)
             {
-                return;
+                return new List<LogFile>();
             }
             catch (UnauthorizedAccessException)
             {
-                return;
-            }
-
-            if (_options.AgeDeletionEnabled)
-            {
-                var cutoff = today.Date.AddDays(-_options.RetentionDays);
-                foreach (var file in files.Where(f => f.Date < cutoff).ToList())
-                {
-                    if (TryDelete(file.Path))
-                        files.Remove(file);
-                }
-            }
-
-            if (_options.TotalSizeCapEnabled)
-            {
-                var total = files.Sum(f => f.Length);
-                if (total <= _options.MaxTotalSizeBytes)
-                    return;
-
-                // Oldest first (by date, then roll index); never delete the file being written.
-                foreach (var file in files.OrderBy(f => f.Date).ThenBy(f => f.Index))
-                {
-                    if (total <= _options.MaxTotalSizeBytes)
-                        break;
-                    if (IsCurrentFile(file.Path))
-                        continue;
-                    if (TryDelete(file.Path))
-                        total -= file.Length;
-                }
+                return new List<LogFile>();
             }
         }
 

@@ -21,6 +21,13 @@ namespace HostSimulator.Infrastructure.Logging
         public const int DefaultRetentionDays = 30;
         public const long DefaultMaxTotalSizeBytes = 1024L * 1024 * 1024;     // 1 GB
 
+        /// <summary>Largest accepted value for a size setting, in MB (1 TiB). Converts to bytes without
+        /// overflowing a <see cref="long"/>. A configured value above this falls back to the default.</summary>
+        public const long MaxSizeMegabytes = 1024L * 1024;                    // 1 TiB
+        /// <summary>Largest accepted retention period, in days (~100 years). Keeps the age cutoff within
+        /// <see cref="System.DateTime"/> range. A configured value above this falls back to the default.</summary>
+        public const int MaxRetentionDays = 36500;
+
         public LogRetentionOptions(long maxFileSizeBytes, int retentionDays, long maxTotalSizeBytes)
         {
             MaxFileSizeBytes = maxFileSizeBytes;
@@ -40,31 +47,34 @@ namespace HostSimulator.Infrastructure.Logging
             new LogRetentionOptions(DefaultMaxFileSizeBytes, DefaultRetentionDays, DefaultMaxTotalSizeBytes);
 
         /// <summary>
-        /// Builds the policy from application settings, falling back to the defaults for missing or invalid
-        /// values. Keys (all optional):
-        /// <c>LogMaxFileSizeMB</c>, <c>LogRetentionDays</c>, <c>LogMaxTotalSizeMB</c>. A value of 0 disables
-        /// the corresponding limit.
+        /// Builds the policy from application settings, falling back to the documented defaults for missing,
+        /// non-numeric, negative or out-of-range values. This matters because an out-of-range value must not
+        /// silently disable a limit or make the writer throw (and the app's background log path would then
+        /// swallow the error and drop logs). Keys (all optional):
+        /// <c>LogMaxFileSizeMB</c> and <c>LogMaxTotalSizeMB</c> accept 0..<see cref="MaxSizeMegabytes"/>;
+        /// <c>LogRetentionDays</c> accepts 0..<see cref="MaxRetentionDays"/>. A value of 0 disables the
+        /// corresponding limit.
         /// </summary>
         public static LogRetentionOptions FromSettings(ISettingsProvider settings)
         {
             if (settings == null)
                 return Default;
 
-            var maxFileMb = ParseLong(settings.GetSetting("LogMaxFileSizeMB", null), DefaultMaxFileSizeBytes / (1024 * 1024));
-            var retentionDays = ParseInt(settings.GetSetting("LogRetentionDays", null), DefaultRetentionDays);
-            var maxTotalMb = ParseLong(settings.GetSetting("LogMaxTotalSizeMB", null), DefaultMaxTotalSizeBytes / (1024 * 1024));
+            var maxFileMb = ParseMegabytes(settings.GetSetting("LogMaxFileSizeMB", null), DefaultMaxFileSizeBytes / (1024 * 1024));
+            var retentionDays = ParseDays(settings.GetSetting("LogRetentionDays", null), DefaultRetentionDays);
+            var maxTotalMb = ParseMegabytes(settings.GetSetting("LogMaxTotalSizeMB", null), DefaultMaxTotalSizeBytes / (1024 * 1024));
 
             return new LogRetentionOptions(maxFileMb * 1024 * 1024, retentionDays, maxTotalMb * 1024 * 1024);
         }
 
-        private static long ParseLong(string text, long fallback)
+        private static long ParseMegabytes(string text, long fallback)
         {
-            return long.TryParse(text, out var value) && value >= 0 ? value : fallback;
+            return long.TryParse(text, out var value) && value >= 0 && value <= MaxSizeMegabytes ? value : fallback;
         }
 
-        private static int ParseInt(string text, int fallback)
+        private static int ParseDays(string text, int fallback)
         {
-            return int.TryParse(text, out var value) && value >= 0 ? value : fallback;
+            return int.TryParse(text, out var value) && value >= 0 && value <= MaxRetentionDays ? value : fallback;
         }
     }
 }

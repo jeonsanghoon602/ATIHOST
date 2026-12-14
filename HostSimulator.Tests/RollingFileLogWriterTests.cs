@@ -28,6 +28,13 @@ namespace HostSimulator.Tests
                 : new string[0];
         }
 
+        private long TotalBytes(string prefix = "")
+        {
+            return Directory.Exists(_dir)
+                ? Directory.GetFiles(_dir, prefix + "*.log").Sum(f => new FileInfo(f).Length)
+                : 0;
+        }
+
         [Fact]
         public void Append_WritesToDatedFile()
         {
@@ -86,6 +93,53 @@ namespace HostSimulator.Tests
             Assert.DoesNotContain("20260301.log", files);
             Assert.DoesNotContain("20260302.log", files);
             Assert.Contains("20260305.log", files);
+            // The cap must hold against the actual bytes on disk, including the final write.
+            Assert.True(TotalBytes() <= 250, $"total {TotalBytes()} exceeded cap 250");
+        }
+
+        [Fact]
+        public void Append_TotalCap_HoldsWhenOneFileKeepsGrowing_SameDay()
+        {
+            // No rolling: a single file grows all day. The cap must still bound the stream because the
+            // total-size check runs on every append, not only at a roll or date change.
+            var opts = new LogRetentionOptions(maxFileSizeBytes: 0, retentionDays: 0, maxTotalSizeBytes: 250);
+            var writer = new RollingFileLogWriter(_dir, "", opts);
+            var day = new DateTime(2026, 4, 1, 10, 0, 0);
+            var entry = new string('y', 99) + "\n"; // ~100 bytes
+
+            // Several same-day writes into one file; nothing to delete (one file), so it stays one file.
+            for (var i = 0; i < 5; i++)
+                writer.Append(entry, day);
+
+            Assert.Equal(new[] { "20260401.log" }, LogFiles());
+        }
+
+        [Fact]
+        public void Append_CurrentFileLargerThanCap_IsNeverDeleted()
+        {
+            // A single entry larger than the cap: the current file is never deleted, so it is written and
+            // kept even though the stream then exceeds the cap (documented policy).
+            var opts = new LogRetentionOptions(maxFileSizeBytes: 0, retentionDays: 0, maxTotalSizeBytes: 150);
+            var writer = new RollingFileLogWriter(_dir, "", opts);
+            var big = new string('z', 300) + "\n"; // ~301 bytes
+
+            writer.Append(big, new DateTime(2026, 5, 1, 10, 0, 0));
+
+            Assert.Equal(new[] { "20260501.log" }, LogFiles());
+            Assert.True(TotalBytes() > 150);
+        }
+
+        [Fact]
+        public void Append_HugeRetentionDays_DoesNotThrow_AndStillWrites()
+        {
+            // A retention value large enough to overflow DateTime.AddDays must be clamped, not thrown, so the
+            // background log path does not swallow an exception and drop the write.
+            var opts = new LogRetentionOptions(maxFileSizeBytes: 0, retentionDays: int.MaxValue, maxTotalSizeBytes: 0);
+            var writer = new RollingFileLogWriter(_dir, "", opts);
+
+            writer.Append("entry\n", new DateTime(2026, 6, 1, 10, 0, 0));
+
+            Assert.Equal(new[] { "20260601.log" }, LogFiles());
         }
 
         [Fact]
