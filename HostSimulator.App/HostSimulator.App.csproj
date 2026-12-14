@@ -11,5 +11,15 @@
   <ItemGroup>
     <ProjectReference Include="..\HostSimulator.Application\HostSimulator.Application.csproj" />
     <ProjectReference Include="..\HostSimulator.Infrastructure\HostSimulator.Infrastructure.csproj" />
+    <!--
+      Composition-root only reference. The WPF app assembles the object graph here and must create
+      the concrete Secs4Net adapter, which lives in Protocol. ViewModels and Views never reference
+      Protocol or the SDK; they depend only on Application/Domain abstractions. See README.
+    -->
+    <ProjectReference Include="..\HostSimulator.Protocol\HostSimulator.Protocol.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="profiles.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="scenarios\sample-s2f41-s6f11.scenario.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

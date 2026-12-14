@@ -1,0 +1,83 @@
+using System;
+using HostSimulator.Application;
+using HostSimulator.Domain;
+using HostSimulator.Infrastructure.Logging;
+using HostSimulator.Infrastructure.Profile;
+using HostSimulator.Infrastructure.Scenarios;
+using HostSimulator.Infrastructure.Settings;
+using HostSimulator.Protocol;
+
+namespace HostSimulator.App.Composition
+{
+    /// <summary>
+    /// Composition root: builds and owns the whole object graph for the WPF app. This is the one
+    /// place that references the Protocol layer and constructs the concrete Secs4Net adapter.
+    /// ViewModels receive the resulting Application/Domain abstractions and never see the SDK.
+    /// </summary>
+    public sealed class AppServices : IDisposable
+    {
+        public ILogger Logger { get; }
+        public ObservableLogger ObservableLogger { get; }
+        public ObservableMessageLogger MessageLogger { get; }
+        public IHsmsConnectionManager Connection { get; }
+        public IGemService Gem { get; }
+        public ScenarioRunner ScenarioRunner { get; }
+        public IProfileRepository Profiles { get; }
+        public JsonScenarioResultWriter ResultWriter { get; }
+
+        public string ScenariosDirectory { get; }
+        public string ScenarioResultsDirectory { get; }
+        public int MonitorMaxRows { get; }
+        public int EventLogMaxRows { get; }
+
+        private readonly HsmsConnectionManager _connectionManager;
+        private readonly GemService _gemService;
+        private bool _disposed;
+
+        public AppServices()
+        {
+            var settings = new AppSettingsProvider();
+            var logDirectory = settings.GetSetting("LogDirectory", "logs");
+            var profilesPath = settings.GetSetting("ProfilesPath", "profiles.json");
+            ScenariosDirectory = settings.GetSetting("ScenariosDirectory", "scenarios");
+            ScenarioResultsDirectory = settings.GetSetting("ScenarioResultsDirectory", "logs\\scenario-results");
+            MonitorMaxRows = ParsePositive(settings.GetSetting("MonitorMaxRows", "2000"), 2000);
+            EventLogMaxRows = ParsePositive(settings.GetSetting("EventLogMaxRows", "5000"), 5000);
+
+            var fileLogger = new FileLogger(logDirectory);
+            ObservableLogger = new ObservableLogger(fileLogger);
+            Logger = ObservableLogger;
+
+            var messageFileLogger = new MessageFileLogger(logDirectory);
+            MessageLogger = new ObservableMessageLogger(messageFileLogger);
+
+            // The adapter factory is the only link to the SDK. HsmsConnectionManager asks for a fresh
+            // adapter on every (re)connect.
+            Func<IProtocolAdapter> adapterFactory = () => new Secs4NetAdapter(Logger, MessageLogger);
+
+            _connectionManager = new HsmsConnectionManager(adapterFactory, Logger);
+            Connection = _connectionManager;
+            _gemService = new GemService(_connectionManager, Logger);
+            Gem = _gemService;
+            ScenarioRunner = new ScenarioRunner(_connectionManager, _gemService, Logger);
+
+            Profiles = new JsonProfileRepository(profilesPath);
+            ResultWriter = new JsonScenarioResultWriter(ScenarioResultsDirectory);
+        }
+
+        private static int ParsePositive(string text, int fallback)
+        {
+            return int.TryParse(text, out var value) && value > 0 ? value : fallback;
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+
+            // GEM first so it unsubscribes from the connection before the connection is torn down.
+            _gemService.Dispose();
+            _connectionManager.Dispose();
+        }
+    }
+}

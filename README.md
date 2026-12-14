@@ -70,7 +70,7 @@ HostSimulator.sln
 └─ HostSimulator.Tests            자동 테스트
 ```
 
-UI에서 TCP 또는 SECS/GEM SDK를 직접 호출하지 않는다.
+ViewModel과 View는 TCP 또는 SECS/GEM SDK를 직접 호출하지 않으며 Protocol도 참조하지 않는다. 다만 객체 그래프를 조립하는 합성 루트(App의 `App.xaml.cs`/`Composition`)만 예외적으로 Protocol을 참조해 Adapter를 생성한다.
 
 ```text
 WPF UI
@@ -125,6 +125,7 @@ Backlog
 
 - [Host Simulator 개발 워크플로우](./HOST_SIMULATOR_WORKFLOW.md)
 - [자동 Scenario Runner 사용법](./docs/scenario-runner.md)
+- [Host Simulator WPF 화면 사용법](./docs/host-ui.md)
 - [단계별 개발 계획](./DEVELOPMENT_STEPS.md)
 - [에이전트 작업 요청서 템플릿](./AGENT_WORK_REQUEST_TEMPLATE.md)
 - [GitHub Issue 및 Pull Request 템플릿](./ISSUE_PR_TEMPLATES.md)
@@ -181,7 +182,7 @@ Protocol → Domain
 Tests → Application, Domain, Infrastructure, Protocol
 ```
 
-App은 Protocol을 직접 참조하지 않는다. 모든 프로젝트의 Platform Target은 x64이다.
+App의 ViewModel/View는 Protocol을 참조하지 않는다. 합성 루트(`App.xaml.cs`/`Composition`)만 Adapter 생성을 위해 Protocol을 참조한다. 모든 프로젝트의 Platform Target은 x64이다.
 
 ## 참고
 

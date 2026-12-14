@@ -1,0 +1,16 @@
+[
+  {
+    "ProfileName": "LocalEquipmentSim",
+    "IpAddress": "127.0.0.1",
+    "Port": 5000,
+    "IsActive": true,
+    "DeviceId": 0,
+    "T3": 45,
+    "T5": 10,
+    "T6": 5,
+    "T7": 10,
+    "T8": 5,
+    "AutoReconnect": false,
+    "ReconnectIntervalSeconds": 10
+  }
+]

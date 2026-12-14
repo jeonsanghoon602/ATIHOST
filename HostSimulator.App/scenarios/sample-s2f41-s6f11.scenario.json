@@ -1,0 +1,39 @@
+{
+  "name": "S2F41 command and S6F11 event round trip",
+  "defaultTimeoutSeconds": 45,
+  "steps": [
+    { "action": "connect", "timeoutSeconds": 30 },
+    { "action": "establishCommunication" },
+    { "action": "requestOnline" },
+    {
+      "action": "send",
+      "message": {
+        "stream": 2,
+        "function": 41,
+        "wBit": true,
+        "item": {
+          "format": "List",
+          "items": [
+            { "format": "Ascii", "value": "REPLACE_WITH_RCMD" },
+            { "format": "List", "items": [] }
+          ]
+        }
+      }
+    },
+    { "action": "wait", "name": "hostCommandAck", "stream": 2, "function": 42 },
+    { "action": "assert", "source": "hostCommandAck", "path": [ 0 ], "equals": { "format": "Binary", "value": 0 } },
+    {
+      "action": "wait",
+      "name": "event",
+      "stream": 6,
+      "function": 11,
+      "where": [ { "path": [ 1 ], "equals": { "format": "U4", "value": 1320 } } ]
+    },
+    {
+      "action": "reply",
+      "to": "event",
+      "message": { "stream": 6, "function": 12, "item": { "format": "Binary", "value": 0 } }
+    },
+    { "action": "disconnect" }
+  ]
+}
