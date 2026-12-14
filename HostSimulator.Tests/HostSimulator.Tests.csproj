@@ -19,6 +19,9 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
+    <None Include="..\HostSimulator.Poc\Scenarios\*.json" Link="Scenarios\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\HostSimulator.Application\HostSimulator.Application.csproj" />
     <ProjectReference Include="..\HostSimulator.Domain\HostSimulator.Domain.csproj" />
     <ProjectReference Include="..\HostSimulator.Infrastructure\HostSimulator.Infrastructure.csproj" />

@@ -124,6 +124,7 @@ Backlog
 ## 문서
 
 - [Host Simulator 개발 워크플로우](./HOST_SIMULATOR_WORKFLOW.md)
+- [자동 Scenario Runner 사용법](./docs/scenario-runner.md)
 - [단계별 개발 계획](./DEVELOPMENT_STEPS.md)
 - [에이전트 작업 요청서 템플릿](./AGENT_WORK_REQUEST_TEMPLATE.md)
 - [GitHub Issue 및 Pull Request 템플릿](./ISSUE_PR_TEMPLATES.md)

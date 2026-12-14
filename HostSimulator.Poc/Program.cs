@@ -13,6 +13,8 @@ namespace HostSimulator.Poc
         {
             if (args.Length > 0 && args[0] == "catalog")
                 return await CatalogListener.RunAsync(args);
+            if (args.Length > 0 && args[0] == "scenario")
+                return await ScenarioCommand.RunAsync(args);
 
             if (args.Length < 7)
             {
@@ -24,6 +26,7 @@ namespace HostSimulator.Poc
                 Console.WriteLine("  HostSimulator.Poc 127.0.0.1 5000 active 0 100 10 3");
                 Console.WriteLine();
                 Console.WriteLine(CatalogListener.Usage);
+                Console.WriteLine(ScenarioCommand.Usage);
                 return 1;
             }
 

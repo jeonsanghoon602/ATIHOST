@@ -5,7 +5,7 @@ using HostSimulator.Domain;
 
 namespace HostSimulator.Application
 {
-    public sealed class HsmsConnectionManager : IHsmsConnectionManager, ICommandGateRegistration, IStopNotification, ISessionBoundSender
+    public sealed class HsmsConnectionManager : IHsmsConnectionManager, ICommandGateRegistration, IStopNotification, IStopWithResult, ISessionBoundSender
     {
         private readonly Func<IProtocolAdapter> _adapterFactory;
         private readonly ILogger _logger;
@@ -86,7 +86,17 @@ namespace HostSimulator.Application
             }
         }
 
-        public async Task StopAsync()
+        public Task StopAsync()
+        {
+            return StopCoreAsync();
+        }
+
+        Task<Exception> IStopWithResult.StopAndReportAsync()
+        {
+            return StopCoreAsync();
+        }
+
+        private async Task<Exception> StopCoreAsync()
         {
             CancellationTokenSource reconnectCts;
             Task reconnectTask;
@@ -94,7 +104,7 @@ namespace HostSimulator.Application
             lock (_lock)
             {
                 if (!_running)
-                    return;
+                    return null;
 
                 _running = false;
                 reconnectCts = _reconnectCts;
@@ -114,11 +124,12 @@ namespace HostSimulator.Application
 
             reconnectCts?.Dispose();
 
-            await CleanupAdapterAsync().ConfigureAwait(false);
+            var disconnectError = await CleanupAdapterAsync().ConfigureAwait(false);
 
             SetState(ProtocolConnectionState.Disconnected, StateChangeReason.UserRequest);
             Stopped?.Invoke(this, EventArgs.Empty);
             _logger.Info("HSMS connection stopped.");
+            return disconnectError;
         }
 
         public Task<bool> LinktestAsync(CancellationToken cancellationToken = default)
@@ -289,8 +300,10 @@ namespace HostSimulator.Application
             }
         }
 
-        private async Task CleanupAdapterAsync()
+        /// <summary>Disposes the adapter even when disconnecting fails, and returns that failure.</summary>
+        private async Task<Exception> CleanupAdapterAsync()
         {
+            Exception disconnectError = null;
             IProtocolAdapter adapter;
             lock (_lock)
             {
@@ -304,9 +317,15 @@ namespace HostSimulator.Application
                 adapter.PrimaryMessageReceived -= OnAdapterPrimaryMessageReceived;
                 adapter.UnexpectedMessageReceived -= OnAdapterUnexpectedMessageReceived;
                 try { await adapter.DisconnectAsync().ConfigureAwait(false); }
-                catch { /* best-effort cleanup */ }
+                catch (Exception ex)
+                {
+                    disconnectError = ex;
+                    _logger.Warn($"Disconnect failed: {ex.Message}");
+                }
                 adapter.Dispose();
             }
+
+            return disconnectError;
         }
 
         private void OnAdapterStateChanged(object sender, StateChangedEventArgs e)
