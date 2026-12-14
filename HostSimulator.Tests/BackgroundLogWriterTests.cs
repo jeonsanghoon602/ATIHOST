@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Concurrent;
 using System.Threading;
 using HostSimulator.Infrastructure.Logging;
 using Xunit;
@@ -49,6 +51,28 @@ namespace HostSimulator.Tests
             var exception = Record.Exception(() => writer.Post(() => { }));
 
             Assert.Null(exception);
+        }
+
+        [Fact]
+        public void Dispose_DoesNotDropQueuedWrites_WhenAWriteIsSlowAndTimesOut()
+        {
+            var started = new ManualResetEventSlim();
+            var release = new ManualResetEventSlim();
+            var secondRan = new ManualResetEventSlim();
+            var ran = new ConcurrentQueue<int>();
+
+            var writer = new BackgroundLogWriter(shutdownTimeout: TimeSpan.FromMilliseconds(200));
+            writer.Post(() => { started.Set(); release.Wait(5000); ran.Enqueue(1); });
+            Assert.True(started.Wait(2000), "first write did not start");
+            writer.Post(() => { ran.Enqueue(2); secondRan.Set(); });
+
+            // Dispose times out because the first write is still blocked, then returns.
+            writer.Dispose();
+
+            // Once the slow write is released, the worker must keep draining and run the queued write.
+            release.Set();
+            Assert.True(secondRan.Wait(5000), "a write queued before a slow one must still run after dispose");
+            Assert.Contains(2, ran.ToArray());
         }
 
         [Fact]

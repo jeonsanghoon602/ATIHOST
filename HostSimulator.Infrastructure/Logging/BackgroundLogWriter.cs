@@ -7,19 +7,29 @@ namespace HostSimulator.Infrastructure.Logging
     /// <summary>
     /// Runs queued log writes on a single background thread so a caller (for example the communication
     /// receive loop) never waits on disk I/O. <see cref="Post"/> is non-blocking: if the queue is full
-    /// the write is dropped rather than blocking the caller. <see cref="Dispose"/> drains the queue.
+    /// the write is dropped rather than blocking the caller.
+    /// <para>
+    /// <see cref="Dispose"/> stops accepting writes and waits up to a bounded time for the worker to
+    /// drain. The worker owns the queue and disposes it only after it has drained, so a slow write in
+    /// progress during shutdown never causes the already-queued writes to be discarded: once the slow
+    /// write finishes, the worker keeps draining the rest. Dispose does not dispose the queue while the
+    /// worker is still using it.
+    /// </para>
     /// </summary>
     public sealed class BackgroundLogWriter : IDisposable
     {
         private readonly BlockingCollection<Action> _queue;
         private readonly Thread _worker;
+        private readonly TimeSpan _shutdownTimeout;
         private long _dropped;
+        private int _queueDisposed;
         private volatile bool _disposed;
 
-        public BackgroundLogWriter(int capacity = 100000)
+        public BackgroundLogWriter(int capacity = 100000, TimeSpan? shutdownTimeout = null)
         {
             if (capacity < 1)
                 capacity = 1;
+            _shutdownTimeout = shutdownTimeout ?? TimeSpan.FromSeconds(2);
             _queue = new BlockingCollection<Action>(new ConcurrentQueue<Action>(), capacity);
             _worker = new Thread(Run) { IsBackground = true, Name = "HostSimulator.LogWriter" };
             _worker.Start();
@@ -58,22 +68,38 @@ namespace HostSimulator.Infrastructure.Logging
             catch (ObjectDisposedException)
             {
             }
+            finally
+            {
+                // The worker owns the queue: dispose it only once it has drained (or been closed), so
+                // Dispose never pulls it out from under a write still in progress.
+                DisposeQueueOnce();
+            }
         }
 
         public void Dispose()
         {
             _disposed = true;
-            try
+            try { _queue.CompleteAdding(); }
+            catch (ObjectDisposedException) { }
+
+            if (_worker.Join(_shutdownTimeout))
             {
-                _queue.CompleteAdding();
-                _worker.Join(TimeSpan.FromSeconds(2));
+                // Worker drained and disposed the queue in its finally.
+                return;
             }
-            catch
+
+            // A slow write is still running. Leave the queue to the worker (a background thread): once
+            // the write finishes it keeps draining the rest and disposes the queue. Dispose returns so
+            // app shutdown is never blocked by a stalled disk. Writes not yet taken are only lost if the
+            // process exits before the worker drains them.
+        }
+
+        private void DisposeQueueOnce()
+        {
+            if (Interlocked.Exchange(ref _queueDisposed, 1) == 0)
             {
-            }
-            finally
-            {
-                _queue.Dispose();
+                try { _queue.Dispose(); }
+                catch { }
             }
         }
     }
