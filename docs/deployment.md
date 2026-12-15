@@ -83,8 +83,8 @@ HostSimulator.App\bin\x64\Release\net472\
   - Scenario 결과: `logs\scenario-results\`
 - 파일 크기가 `LogMaxFileSizeMB`를 넘으면 같은 날짜의 인덱스 파일(`yyyyMMdd.1.log`, `yyyyMMdd.2.log`, ...)로 자동 분할된다.
 - `LogRetentionDays`보다 오래된 파일은 삭제된다.
-- 로그 스트림 전체 크기가 `LogMaxTotalSizeMB`를 넘으면 오래된 파일부터 삭제된다. 총량 검사는 매 기록 시 새로 추가될 바이트까지 반영하므로, 같은 날짜에 롤링 없이 한 파일만 커지는 경우에도 한도가 유지된다.
-- **현재 기록 중인 파일은 삭제하지 않는다.** 따라서 단일 파일 하나가 총량 한도보다 크면 스트림 크기를 그 파일 크기 아래로 줄일 수 없다. 이를 방지하려면 `LogMaxFileSizeMB`를 `LogMaxTotalSizeMB`보다 작게 설정한다.
+- 로그 스트림 전체 크기가 `LogMaxTotalSizeMB`를 넘으면 매 기록이 성공한 **직후** 오래된(롤링된/지난 날짜) 파일부터 삭제된다. 정리는 쓰기 성공 후에만 실행되므로, 쓰기가 실패해도 기존 로그를 삭제하지 않는다.
+- **현재 기록 중인 파일은 삭제하지 않는다.** 따라서 **롤링(`LogMaxFileSizeMB`)이 꺼져 있으면 현재 파일 하나가 총량 한도와 무관하게 계속 커질 수 있다.** 같은 날짜의 로그까지 총량 한도로 묶으려면 `LogMaxFileSizeMB`를 `LogMaxTotalSizeMB`보다 작게 설정해 파일이 분할되도록 한다(그래야 지난 분할 파일이 삭제되어 총량이 유지된다).
 - 이벤트 로그와 메시지 로그는 서로의 파일을 삭제하지 않는다.
 
 ## 7. 실행 및 종료

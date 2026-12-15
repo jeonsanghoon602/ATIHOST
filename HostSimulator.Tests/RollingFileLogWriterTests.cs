@@ -98,20 +98,60 @@ namespace HostSimulator.Tests
         }
 
         [Fact]
-        public void Append_TotalCap_HoldsWhenOneFileKeepsGrowing_SameDay()
+        public void Append_TotalCap_TrimsRolledFiles_SameDay_ByActualBytes()
         {
-            // No rolling: a single file grows all day. The cap must still bound the stream because the
-            // total-size check runs on every append, not only at a roll or date change.
-            var opts = new LogRetentionOptions(maxFileSizeBytes: 0, retentionDays: 0, maxTotalSizeBytes: 250);
+            // With rolling ON, same-day writes roll into indexed files; the cap must trim the oldest rolled
+            // parts so the actual bytes on disk stay within the cap (not just a filename check).
+            var opts = new LogRetentionOptions(maxFileSizeBytes: 120, retentionDays: 0, maxTotalSizeBytes: 250);
             var writer = new RollingFileLogWriter(_dir, "", opts);
             var day = new DateTime(2026, 4, 1, 10, 0, 0);
             var entry = new string('y', 99) + "\n"; // ~100 bytes
 
-            // Several same-day writes into one file; nothing to delete (one file), so it stays one file.
             for (var i = 0; i < 5; i++)
                 writer.Append(entry, day);
 
-            Assert.Equal(new[] { "20260401.log" }, LogFiles());
+            Assert.True(TotalBytes() <= 250, $"total {TotalBytes()} exceeded cap 250");
+        }
+
+        [Fact]
+        public void Append_RollingDisabled_CurrentFileGrowsPastCap_SameDay()
+        {
+            // Documented behavior: with rolling disabled there is only the current file, which is never
+            // deleted, so a single file grows past the total cap. (Enable rolling to bound same-day logs.)
+            var opts = new LogRetentionOptions(maxFileSizeBytes: 0, retentionDays: 0, maxTotalSizeBytes: 250);
+            var writer = new RollingFileLogWriter(_dir, "", opts);
+            var day = new DateTime(2026, 4, 2, 10, 0, 0);
+            var entry = new string('y', 99) + "\n"; // ~100 bytes
+
+            for (var i = 0; i < 5; i++)
+                writer.Append(entry, day);
+
+            Assert.Equal(new[] { "20260402.log" }, LogFiles());
+            Assert.True(TotalBytes() > 250, "a single un-rolled file is expected to grow past the cap");
+        }
+
+        [Fact]
+        public void Append_WriteFailure_PreservesExistingLogs()
+        {
+            // The cap is enforced after the write, so a write that fails must not have deleted older files
+            // to make room for data that never landed.
+            var opts = new LogRetentionOptions(maxFileSizeBytes: 0, retentionDays: 0, maxTotalSizeBytes: 250);
+            var writer = new RollingFileLogWriter(_dir, "", opts);
+            var entry = new string('a', 99) + "\n"; // ~100 bytes
+
+            writer.Append(entry, new DateTime(2026, 7, 1, 10, 0, 0));
+            writer.Append(entry, new DateTime(2026, 7, 2, 10, 0, 0));
+
+            var prior = Path.Combine(_dir, "20260701.log");
+            var current = Path.Combine(_dir, "20260702.log");
+
+            // Lock the current file so the next append fails with the earlier file still present.
+            using (new FileStream(current, FileMode.Open, FileAccess.Write, FileShare.None))
+            {
+                Assert.ThrowsAny<IOException>(() => writer.Append(entry, new DateTime(2026, 7, 2, 11, 0, 0)));
+            }
+
+            Assert.True(File.Exists(prior), "the earlier log must survive a failed write");
         }
 
         [Fact]

@@ -20,11 +20,12 @@ namespace HostSimulator.Infrastructure.Logging
     /// (the event log and the message log) never disturb each other's files.
     /// </para>
     /// <para>
-    /// The total-size cap is checked on every append against the incoming bytes, so the stream stays bounded
-    /// even while a single file keeps growing (no roll) within one day. The file currently being written is
-    /// never deleted: if a single file is itself larger than the cap, the stream cannot shrink below that
-    /// file's size, so set <see cref="LogRetentionOptions.MaxFileSizeBytes"/> below the total cap to keep it
-    /// bounded.
+    /// The total-size cap is enforced <em>after</em> each successful write, never before: a write that fails
+    /// (for example the file is locked) must not have deleted older files to make room for data that was not
+    /// written. The file currently being written is never deleted, so the cap only trims rolled or
+    /// earlier-dated files. If size rolling is disabled the single current file can grow past the cap; set
+    /// <see cref="LogRetentionOptions.MaxFileSizeBytes"/> below the total cap so the file rolls and old parts
+    /// can be trimmed.
     /// </para>
     /// Instances are thread-safe; every public operation is serialized on an internal lock.
     /// </summary>
@@ -79,13 +80,13 @@ namespace HostSimulator.Infrastructure.Logging
                 if (_options.SizeRollingEnabled && _currentSize > 0 && _currentSize + bytes > _options.MaxFileSizeBytes)
                     RollToNextIndex();
 
-                // Delete old files to make room for this write before it lands, so the total-size cap holds
-                // even when the current file keeps growing without a roll.
-                EnsureTotalCapFits(bytes);
-
+                // Write first. Only once the new data is safely on disk do we trim older files to the cap, so
+                // a failed write never discards existing logs to make room for data that was not written.
                 File.AppendAllText(_currentPath, content, Utf8NoBom);
                 _currentSize += bytes;
                 _streamTotalBytes += bytes;
+
+                EnforceTotalCap();
             }
         }
 
@@ -135,17 +136,17 @@ namespace HostSimulator.Infrastructure.Logging
             }
         }
 
-        private void EnsureTotalCapFits(long incomingBytes)
+        private void EnforceTotalCap()
         {
             if (!_options.TotalSizeCapEnabled)
                 return;
-            if (_streamTotalBytes + incomingBytes <= _options.MaxTotalSizeBytes)
+            if (_streamTotalBytes <= _options.MaxTotalSizeBytes)
                 return;
 
             // Oldest first (by date, then roll index); never delete the file being written.
             foreach (var file in SafeEnumerate().OrderBy(f => f.Date).ThenBy(f => f.Index))
             {
-                if (_streamTotalBytes + incomingBytes <= _options.MaxTotalSizeBytes)
+                if (_streamTotalBytes <= _options.MaxTotalSizeBytes)
                     break;
                 if (IsCurrentFile(file.Path))
                     continue;
